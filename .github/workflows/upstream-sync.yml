@@ -1,42 +1,33 @@
 name: Upstream Sync
 
-# Keeps the fork's main and the tar.zst feature branch merged with
-# ravindu644/Droidspaces-OSS main. Scheduled workflows only run from the
-# default branch, so this file lives on main as well as the feature branch.
+# Keeps the fork's main, which carries the fork's own patches, merged with
+# ravindu644/Droidspaces-OSS main. Once upstream publishes a release for the
+# DS_VERSION now on main, ci.yml is started for that tag, so the fork gets its
+# own release of the patched app signed with the fork's key.
 on:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
-    inputs:
-      branch:
-        description: Branch to sync, empty syncs all of them
-        default: ''
 
 permissions:
   contents: write
+  # gh workflow run below; a push made with GITHUB_TOKEN starts no workflow
+  actions: write
 
 jobs:
   sync:
     if: github.repository != 'ravindu644/Droidspaces-OSS'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        branch: [main, claude/rootfs-tar-zst-upstream-sync-ucae5p]
-    env:
-      BRANCH: ${{ matrix.branch }}
     steps:
       # GITHUB_TOKEN cannot push commits that touch .github/workflows, so an
       # upstream workflow change needs a PAT with the workflow scope in SYNC_TOKEN.
       - uses: actions/checkout@v4
-        if: inputs.branch == '' || inputs.branch == matrix.branch
         with:
-          ref: ${{ env.BRANCH }}
+          ref: main
           fetch-depth: 0
           token: ${{ secrets.SYNC_TOKEN || github.token }}
 
       - name: Merge upstream main
-        if: inputs.branch == '' || inputs.branch == matrix.branch
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -53,4 +44,21 @@ jobs:
             echo "::error::Merge conflict with upstream/main, resolve it by hand."
             exit 1
           fi
-          git push origin "HEAD:$BRANCH"
+          git push origin HEAD:main
+
+      # Upstream bumps DS_VERSION before it tags, so wait for its release
+      # rather than building every bump. ci.yml refuses a tag that does not
+      # match DS_VERSION, which keeps the two in step.
+      - name: Release the patched app for a new upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=v$(grep "DS_VERSION" src/include/droidspaces.h | awk '{print $3}' | tr -d '"')
+          if ! gh release view "$TAG" -R ravindu644/Droidspaces-OSS >/dev/null 2>&1; then
+            echo "Upstream has not released $TAG yet."
+          elif gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG is already released here."
+          else
+            gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref main -f tag_name="$TAG"
+            echo "Started the $TAG release build."
+          fi
