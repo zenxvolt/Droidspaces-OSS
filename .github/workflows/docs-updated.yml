@@ -9,6 +9,8 @@ on:
 jobs:
   dispatch:
     name: Create dispatch event
+    # A fork has no WEBPAT and no business rebuilding the upstream site
+    if: github.repository == 'ravindu644/Droidspaces-OSS'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v7
