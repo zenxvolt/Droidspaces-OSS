@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.droidspaces.app.R
 import com.droidspaces.app.service.TerminalSessionService
 import com.droidspaces.app.util.ArchiveFormat
+import com.droidspaces.app.util.BULK_TIMEOUT_MS
 import com.droidspaces.app.util.BinaryInstaller
 import com.droidspaces.app.util.ContainerCommandBuilder
 import com.droidspaces.app.util.ContainerInfo
@@ -99,7 +100,9 @@ class ContainerOperationsViewModel(app: Application) : AndroidViewModel(app) {
      * logged, when the stop failed.
      */
     private suspend fun stopIfRunning(container: ContainerInfo, logger: ViewModelLogger): Boolean {
-        if (!ContainerManager.checkContainerStatus(container.name).first) return true
+        // No answer is not "stopped", and what follows deletes, moves or archives the
+        // rootfs: try the stop then, which fails when there is nothing to stop
+        if (ContainerManager.checkContainerStatus(container.name)?.first == false) return true
         uninstallState = UninstallState.InProgress(container.name, string(R.string.stopping_container))
         val stopped = ContainerOperationExecutor.executeCommand(ContainerCommandBuilder.buildStopCommand(container), "stop", logger)
         if (!stopped) {
@@ -170,7 +173,8 @@ class ContainerOperationsViewModel(app: Application) : AndroidViewModel(app) {
                 operation = "export",
                 logger = logger,
                 skipHeader = true,
-                operationCompletedMessage = string(R.string.operation_completed_success)
+                operationCompletedMessage = string(R.string.operation_completed_success),
+                timeoutMs = BULK_TIMEOUT_MS
             )
 
             val staged = tempArchive
@@ -367,7 +371,8 @@ class ContainerOperationsViewModel(app: Application) : AndroidViewModel(app) {
                 operation = "sparse_op",
                 logger = logger,
                 skipHeader = true,
-                operationCompletedMessage = string(R.string.operation_completed_success)
+                operationCompletedMessage = string(R.string.operation_completed_success),
+                timeoutMs = BULK_TIMEOUT_MS
             )
 
             if (success) {

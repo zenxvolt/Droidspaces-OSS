@@ -26,7 +26,7 @@ object BinaryInstaller {
             val busyboxTargetPath = Constants.BUSYBOX_BINARY_PATH
 
             // Step 2: Create directories
-            val mkdirResult = Shell.cmd("mkdir -p $INSTALL_PATH").exec()
+            val mkdirResult = Root.change("mkdir -p $INSTALL_PATH")
             if (!mkdirResult.isSuccess) {
                 return@withContext Result.failure(
                     Exception("Failed to create directory: ${mkdirResult.err.joinToString()}")
@@ -64,7 +64,7 @@ object BinaryInstaller {
      * Strategy: Copy to temp file in same directory, then use mv (atomic on same filesystem).
      * This works even if the target binary is currently executing.
      */
-    private fun installBinary(context: Context, assetName: String, targetPath: String, displayName: String): Result<Unit> {
+    private suspend fun installBinary(context: Context, assetName: String, targetPath: String, displayName: String): Result<Unit> {
         val assetManager = context.assets
         val inputStream = assetManager.open("binaries/$assetName")
 
@@ -88,7 +88,7 @@ object BinaryInstaller {
         return Result.success(Unit)
     }
 
-    private fun installZstd(context: Context): Result<Unit> =
+    private suspend fun installZstd(context: Context): Result<Unit> =
         installBinary(context, "zstd-${DeviceArch.suffix(context)}", Constants.ZSTD_BINARY_PATH, "zstd")
 
     /**
@@ -101,21 +101,21 @@ object BinaryInstaller {
             return@withContext Result.success(Unit)
         }
         runCatching {
-            Shell.cmd("mkdir -p $INSTALL_PATH").exec()
+            Root.change("mkdir -p $INSTALL_PATH")
             installZstd(context).getOrThrow()
         }
     }
 
     /**
-     * After a live binary swap, send SIGUSR2 to the running daemon
-     * so it acknowledges the update (used for logging).
+     * After a live binary swap, send SIGUSR2 to the running daemon, which then
+     * replaces itself with the new binary. Containers and open sessions stay.
      */
     suspend fun signalDaemon(): Unit = withContext(Dispatchers.IO) {
         val pidResult = Shell.cmd("cat ${Constants.DAEMON_PID_FILE} 2>/dev/null").exec()
         if (pidResult.isSuccess && pidResult.out.isNotEmpty()) {
             val pid = pidResult.out[0].trim()
             if (pid.isNotEmpty()) {
-                Shell.cmd("kill -USR2 $pid 2>/dev/null").exec()
+                Root.change("kill -USR2 $pid 2>/dev/null")
             }
         }
     }
