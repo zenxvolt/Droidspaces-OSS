@@ -3,10 +3,8 @@ name: Upstream Sync
 # Keeps the fork's main, which carries the fork's own patches, merged with
 # ravindu644/Droidspaces-OSS main. Once upstream publishes a release for the
 # DS_VERSION now on main, ci.yml is started for that tag, so the fork gets its
-# own release of the patched app signed with the fork's key.
+# own release of the patched app signed with the fork's key. Runs by hand only.
 on:
-  schedule:
-    - cron: '17 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -37,8 +35,7 @@ jobs:
             echo "Already up to date with upstream."
             exit 0
           fi
-          # A conflict fails the job on purpose: resolving it needs a human,
-          # and a failed scheduled run sends the repo owner an email.
+          # A conflict fails the job on purpose: resolving it needs a human.
           if ! git merge --no-edit --signoff upstream/main; then
             git merge --abort
             echo "::error::Merge conflict with upstream/main, resolve it by hand."
