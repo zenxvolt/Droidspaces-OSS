@@ -12,12 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -29,113 +31,86 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * Terminal log viewer dialog with modern, shadowless design language.
+ * The log viewer, a sheet the user drags down to close. Closing it only hides the log:
+ * [isProcessing] says the command still runs, which keeps the shimmer going and the
+ * log from being cleared, so whoever starts that command must keep it alive without
+ * this sheet and offer a way back to it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalDialog(
     title: String,
     logs: List<Pair<Int, String>>,
     onDismiss: () -> Unit,
     onClear: (() -> Unit)? = null,
-    isBlocking: Boolean = false
+    isProcessing: Boolean = false
 ) {
     val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp.dp
-    val dialogShape = RoundedCornerShape(24.dp)
+    val consoleHeight = LocalConfiguration.current.screenHeightDp.dp * 0.5f
 
-    Dialog(
-        onDismissRequest = if (isBlocking) { {} } else { onDismiss },
-        properties = DialogProperties(
-            dismissOnBackPress = !isBlocking,
-            dismissOnClickOutside = !isBlocking,
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(screenHeight * 0.75f)
-                .padding(horizontal = 16.dp),
-            shape = dialogShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            tonalElevation = 0.dp
+    DsBottomSheet(onDismiss = onDismiss, title = title, scrollableContent = false) {
+        // Action buttons row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp)
-            ) {
-                // Header: Title + Close button
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(end = 12.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    DialogCloseButton(onClick = onDismiss, enabled = !isBlocking)
-                }
-
-                // Action buttons row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (onClear != null) {
-                        val canClear = logs.isNotEmpty() && !isBlocking
-                        TerminalDialogButton(
-                            icon = Icons.Default.Delete,
-                            label = context.getString(R.string.clear_logs),
-                            enabled = canClear,
-                            fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                            border = MaterialTheme.colorScheme.error.copy(alpha = 0.4f),
-                            content = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            onClick = onClear
-                        )
-                    }
-
-                    val canCopy = logs.isNotEmpty() && !isBlocking
-                    TerminalDialogButton(
-                        icon = Icons.Default.ContentCopy,
-                        label = context.getString(R.string.copy_logs),
-                        enabled = canCopy,
-                        fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                        border = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                        content = MaterialTheme.colorScheme.primary
-                    ) {
-                        val logText = logs.joinToString("\n") { AnsiColorParser.stripAnsi(it.second) }
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.terminal_logs), logText))
-                        Toast.makeText(context, R.string.logs_copied, Toast.LENGTH_SHORT).show()
-                    }
-                }
-
-                // Terminal Console
-                TerminalConsole(
-                    logs = logs,
-                    isProcessing = isBlocking,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+            if (onClear != null) {
+                TerminalDialogButton(
+                    icon = Icons.Default.Delete,
+                    label = context.getString(R.string.clear_logs),
+                    enabled = logs.isNotEmpty() && !isProcessing,
+                    fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                    border = MaterialTheme.colorScheme.error.copy(alpha = 0.4f),
+                    content = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    onClick = onClear
                 )
             }
+
+            TerminalDialogButton(
+                icon = Icons.Default.ContentCopy,
+                label = context.getString(R.string.copy_logs),
+                enabled = logs.isNotEmpty(),
+                fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                border = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                content = MaterialTheme.colorScheme.primary
+            ) {
+                val logText = logs.joinToString("\n") { AnsiColorParser.stripAnsi(it.second) }
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.terminal_logs), logText))
+                Toast.makeText(context, R.string.logs_copied, Toast.LENGTH_SHORT).show()
+            }
         }
+
+        // Terminal Console. The weight lets it give up height on a short screen, where
+        // half of it plus the rows above would not fit.
+        TerminalConsole(
+            logs = logs,
+            isProcessing = isProcessing,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .height(consoleHeight)
+                .nestedScroll(remember { LogScrollStaysInLog() })
+        )
+    }
+}
+
+/**
+ * Keeps a drag or fling that scrolled the log from moving the sheet. Without it, flinging
+ * back to the first line hands what is left of the fling to the sheet, which closes. A
+ * drag that starts with nothing to scroll, a short log or its top, still pulls the sheet.
+ */
+private class LogScrollStaysInLog : NestedScrollConnection {
+    private var scrolledLog = false
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (consumed.y != 0f) scrolledLog = true
+        return if (scrolledLog) available else Offset.Zero
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        val keep = scrolledLog
+        scrolledLog = false
+        return if (keep) available else Velocity.Zero
     }
 }
 

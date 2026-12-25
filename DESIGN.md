@@ -618,8 +618,8 @@ group, the same red card as the privileged page, not a tinted note in another co
 
 **Pages, sheets and dialogs.** A page is a full screen (`ConfigPageScaffold`) for an option with
 its own structure: a list, several fields, a draft. A sheet (`DsBottomSheet`) is for adding one
-item to a list, so the list stays in view behind it. A dialog is for a decision that blocks:
-a confirmation, a typed phrase.
+item to a list, so the list stays in view behind it, and for a log, so it can be pulled away
+while the command runs. A dialog is for a decision that blocks: a confirmation, a typed phrase.
 
 Every page is a `DraftPageScaffold` and edits a draft. Leaving keeps the draft, the way the
 form always applied edits, unless the page's own rules fail: then back, from the arrow or the
@@ -635,6 +635,13 @@ first, so the actions stay above the keyboard. It stops below the status bar, pa
 navigation bar and the keyboard itself, and skips the half-open state. The footer is a
 `DialogFooterRow`.
 
+The log viewer (`TerminalDialog`) is the sheet without a footer: Clear and Copy over a console
+half a screen tall, which gives up height when the screen is short. Closing it never stops the
+command. The container's card spins until the operation ends, its log button opens the log again,
+and a snackbar with **View logs** gives the result to a user who had closed it. A drag that
+scrolls the log does not move the sheet; the handle, the title and a log with nothing left to
+scroll do.
+
 ### Dialogs
 
 Every dialog is `DsDialog`, and it owns the layout, not just the frame:
@@ -648,7 +655,7 @@ Surface(fillMaxWidth, padding 24, heightIn(max = screen - 48))   bounded by Loca
 
 The bound comes from `LocalConfiguration`, not the window. The activity handles
 `configChanges` itself, so a dialog open through a rotation keeps its stale window
-constraints; the configuration is live, and it is what `TerminalDialog` has always sized
+constraints; the configuration is live, and it is what the console in `TerminalDialog` sizes
 from.
 
 **Actions go in the `footer` slot, never in the content.** That is the whole point of the
@@ -757,9 +764,8 @@ misses.
   take no elevation parameter and draw the Material shadow. A button floating over a scrolling
   list is the one place a shadow does structural work, and the extended FAB it replaced already
   shipped with its default elevation.
-- **`TerminalDialog` and `ProgressDialog` do not use `DsDialog`.** The first is three quarters
-  of the screen with its own header row, the second is not dismissible. If a third dialog ever
-  wants either shape, that is the moment to widen the shared shell.
+- **`ProgressDialog` does not use `DsDialog`.** It is not dismissible. If another dialog ever
+  wants that, that is the moment to widen the shared shell.
 - **The init system status hues** (`statusColorFor()` in `ui/screen/InitServiceScreen.kt`) stay
   a hand picked traffic light rather than theme roles. Six of the seven states can sit in the
   legend row at once, and `primary` and `tertiary` move with dynamic colour, so running and

@@ -25,25 +25,23 @@ import com.droidspaces.app.R
 /**
  * The bordered 36.dp close square that lives in a dialog's header row, next to
  * the title. For dialogs that close from the top instead of a footer row, the
- * terminal log viewer and the About page. [enabled] dims it while a blocking
- * operation runs.
+ * About page.
  */
 @Composable
-fun DialogCloseButton(onClick: () -> Unit, enabled: Boolean = true) {
+fun DialogCloseButton(onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Surface(
         modifier = Modifier
             .size(36.dp)
             .clip(shape)
             .clickable(
-                enabled = enabled,
                 onClick = onClick,
                 indication = ripple(bounded = true),
                 interactionSource = remember { MutableInteractionSource() }
             ),
         shape = shape,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.08f else 0.04f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.3f else 0.15f)),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
         tonalElevation = 0.dp
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -51,7 +49,7 @@ fun DialogCloseButton(onClick: () -> Unit, enabled: Boolean = true) {
                 imageVector = Icons.Default.Close,
                 contentDescription = LocalContext.current.getString(R.string.close),
                 modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

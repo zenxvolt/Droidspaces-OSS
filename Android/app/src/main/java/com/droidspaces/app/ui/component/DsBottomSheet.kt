@@ -39,7 +39,9 @@ import com.droidspaces.app.ui.util.rememberClearFocus
 
 /**
  * The sheet an "add" action opens: a title, a short form and a footer, over the
- * page it adds to, so the list being added to stays in view.
+ * page it adds to, so the list being added to stays in view. The log viewer
+ * ([TerminalDialog]) is the other kind: no footer, and [scrollableContent] = false
+ * because the console scrolls itself, as in [DsDialog].
  *
  * Laid out like [DsDialog] and for the same reason: [footer] comes after the
  * weighted body, so it is measured first at its natural height and the body
@@ -54,7 +56,8 @@ import com.droidspaces.app.ui.util.rememberClearFocus
 fun DsBottomSheet(
     onDismiss: () -> Unit,
     title: String,
-    footer: @Composable SheetCloser.() -> Unit,
+    footer: (@Composable SheetCloser.() -> Unit)? = null,
+    scrollableContent: Boolean = true,
     titleAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -98,11 +101,13 @@ fun DsBottomSheet(
                     titleAction?.invoke()
                 }
                 Column(
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .then(if (scrollableContent) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     content = content
                 )
-                closer.footer()
+                footer?.invoke(closer)
             }
         }
     }

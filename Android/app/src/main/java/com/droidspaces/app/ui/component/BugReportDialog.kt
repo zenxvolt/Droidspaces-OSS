@@ -17,6 +17,7 @@ fun BugReportDialog(
     val context = LocalContext.current
     val logs = remember { mutableStateListOf<Pair<Int, String>>() }
     var isProcessing by remember { mutableStateOf(true) }
+    var isHidden by remember { mutableStateOf(false) }
 
     val logger = remember {
         ViewModelLogger { level, message ->
@@ -58,10 +59,14 @@ fun BugReportDialog(
         }
     }
 
-    TerminalDialog(
-        title = stringResource(R.string.bug_report_title),
-        logs = logs,
-        onDismiss = onDismiss,
-        isBlocking = isProcessing
-    )
+    // Closed mid-run, the log only hides: onDismiss would take the script's effect above
+    // with it. It comes back at the end, its last line says where the report was saved.
+    if (!isHidden || !isProcessing) {
+        TerminalDialog(
+            title = stringResource(R.string.bug_report_title),
+            logs = logs,
+            onDismiss = { if (isProcessing) isHidden = true else onDismiss() },
+            isProcessing = isProcessing
+        )
+    }
 }

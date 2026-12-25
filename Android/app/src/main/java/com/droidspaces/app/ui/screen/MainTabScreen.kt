@@ -1,4 +1,5 @@
 package com.droidspaces.app.ui.screen
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -36,6 +37,7 @@ import com.droidspaces.app.util.DroidspacesBackendStatus
 import com.droidspaces.app.util.SystemInfoManager
 import com.droidspaces.app.ui.viewmodel.AppStateViewModel
 import com.droidspaces.app.ui.viewmodel.BackendUpdate
+import com.droidspaces.app.ui.viewmodel.ContainerOperationsViewModel
 import com.droidspaces.app.ui.viewmodel.ContainerViewModel
 import com.droidspaces.app.ui.component.HelpCard
 import com.droidspaces.app.util.AppUpdateInfo
@@ -68,6 +70,7 @@ enum class TabItem(val titleResId: Int, val icon: androidx.compose.ui.graphics.v
 fun MainTabScreen(
     appStateViewModel: AppStateViewModel,
     containerViewModel: ContainerViewModel,
+    opsViewModel: ContainerOperationsViewModel,
     skipInitialRefresh: Boolean = false,
     requestedTab: TabItem? = null,
     onRequestedTabConsumed: () -> Unit = {},
@@ -111,6 +114,12 @@ fun MainTabScreen(
         scope.launch {
             pagerState.scrollToPage(tabs.indexOf(TabItem.Home))
         }
+    }
+
+    // Back from Home finishes the activity before Android 12, and a running operation's
+    // ViewModel with it. Step into the background instead, as Android 12 and up do anyway.
+    BackHandler(enabled = selectedTab == TabItem.Home && opsViewModel.runningOperations.isNotEmpty()) {
+        (context as? Activity)?.moveTaskToBack(true)
     }
 
     // Track if we've already triggered initial load in this session
@@ -310,6 +319,7 @@ fun MainTabScreen(
                                 onNavigateToEditContainer = onNavigateToEditContainer,
                                 onNavigateToContainerDetails = onNavigateToContainerDetails,
                                 containerViewModel = containerViewModel,
+                                opsViewModel = opsViewModel,
                                 expandedContainerName = expandedContainerName,
                                 onExpandedContainerNameChange = { expandedContainerName = it },
                                 bottomBarInset = bottomBarHeight

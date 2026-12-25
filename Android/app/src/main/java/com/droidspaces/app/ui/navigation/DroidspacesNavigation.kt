@@ -48,6 +48,7 @@ import com.droidspaces.app.ui.screen.OpenRCScreen
 import com.droidspaces.app.ui.screen.RunitScreen
 import com.droidspaces.app.ui.screen.ContainerTerminalScreen
 import com.droidspaces.app.ui.viewmodel.ContainerInstallationViewModel
+import com.droidspaces.app.ui.viewmodel.ContainerOperationsViewModel
 import com.droidspaces.app.ui.viewmodel.ContainerViewModel
 import com.droidspaces.app.util.ContainerManager
 import com.droidspaces.app.util.FilePickerUtils
@@ -167,6 +168,7 @@ fun DroidspacesNavigation(
     // Composed inside setContent, so the store owner is the activity and these outlive
     // every screen.
     val sharedContainerViewModel: ContainerViewModel = viewModel()
+    val sharedOpsViewModel: ContainerOperationsViewModel = viewModel()
     val sharedAppStateViewModel: AppStateViewModel = viewModel()
 
     // The installer and the converter run on this APK's backend. Until it is in place they
@@ -341,6 +343,7 @@ fun DroidspacesNavigation(
             MainTabScreen(
                 appStateViewModel = sharedAppStateViewModel,
                 containerViewModel = sharedContainerViewModel,
+                opsViewModel = sharedOpsViewModel,
                 // skipInitialRefresh=false when fromInstallation=true (invert the logic)
                 skipInitialRefresh = !fromInstallation,
                 requestedTab = requestedTab,

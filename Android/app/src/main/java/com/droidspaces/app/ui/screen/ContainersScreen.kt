@@ -54,6 +54,7 @@ import com.droidspaces.app.ui.util.rememberAnimatedEntries
 import com.droidspaces.app.ui.util.showError
 import com.droidspaces.app.ui.util.showSuccess
 import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -93,6 +94,7 @@ fun ContainersScreen(
     onNavigateToEditContainer: (String) -> Unit = {},
     onNavigateToContainerDetails: (String) -> Unit = {},
     containerViewModel: ContainerViewModel,
+    opsViewModel: ContainerOperationsViewModel,
     expandedContainerName: String?,
     onExpandedContainerNameChange: (String?) -> Unit,
     bottomBarInset: Dp = 0.dp
@@ -104,8 +106,19 @@ fun ContainersScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Container lifecycle/maintenance operations + their state live in the ViewModel.
-    val opsViewModel: ContainerOperationsViewModel = viewModel()
+    // How an operation ended while its log was closed. Held back while another log is
+    // open, its scrim would hide the snackbar.
+    LaunchedEffect(Unit) {
+        for (notice in opsViewModel.notices) {
+            snapshotFlow { opsViewModel.showLogViewerFor }.first { it == null }
+            val tapped = snackbarHostState.showSnackbar(
+                notice.message,
+                actionLabel = context.getString(R.string.view_logs),
+                duration = SnackbarDuration.Long
+            )
+            if (tapped == SnackbarResult.ActionPerformed) opsViewModel.showLogViewerFor = notice.containerName
+        }
+    }
 
     // UI-only state (dialog triggers / pending pickers).
     var showUninstallConfirmation by remember { mutableStateOf<ContainerInfo?>(null) }
@@ -126,9 +139,7 @@ fun ContainersScreen(
         val format = pendingExportFormat
         pendingExportContainer = null
         if (uri != null && container != null) {
-            scope.launch {
-                opsViewModel.executeExport(container, uri, includeEnv, format, onError = { msg -> scope.showError(snackbarHostState, msg) })
-            }
+            opsViewModel.executeExport(container, uri, includeEnv, format, onRefresh = { containerViewModel.refresh() })
         }
     }
 
@@ -209,13 +220,12 @@ fun ContainersScreen(
                     items(entries, key = { it.key }) { entry ->
                         val container = entry.item
                         // Console button is always visible - logs persist for each container
-                        val isRunning = opsViewModel.runningOperationContainer == container.name
-                        fun run(op: String) = scope.launch {
+                        val isRunning = container.name in opsViewModel.runningOperations
+                        fun run(op: String) {
                             opsViewModel.executeOperation(
                                 container, op,
                                 onRefresh = { containerViewModel.refresh() },
-                                onClearUsage = { systemStatsViewModel.clearContainerUsage(it) },
-                                onFailureSnackbar = { scope.showError(snackbarHostState, it) }
+                                onClearUsage = { systemStatsViewModel.clearContainerUsage(it) }
                             )
                         }
 
@@ -223,6 +233,7 @@ fun ContainersScreen(
                             ContainerCard(
                                 container = container,
                                 isOperationRunning = isRunning,
+                                isAnyOperationRunning = opsViewModel.runningOperations.isNotEmpty(),
                                 isExpanded = expandedContainerName == container.name,
                                 actions = ContainerCardActions(
                                 onToggleExpand = {
@@ -345,7 +356,7 @@ fun ContainersScreen(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarInset + 16.dp)
         )
 
-        // Log viewer dialog - console stays open, user must close manually
+        // Log viewer. Closing it leaves the operation running, the card's log button reopens it
         opsViewModel.showLogViewerFor?.let { containerName ->
             // Load logs from memory first, fallback to cache if empty
             val memoryLogs = opsViewModel.containerLogs[containerName]?.toList() ?: emptyList()
@@ -355,19 +366,20 @@ fun ContainersScreen(
                 emptyList()
             }
             val logs = memoryLogs.ifEmpty { cachedLogs }
-            val isBlocking = opsViewModel.runningOperationContainer == containerName // Blocking when operation is running
+            val isProcessing = containerName in opsViewModel.runningOperations
             TerminalDialog(
                 title = context.getString(R.string.logs_title, containerName),
                 logs = logs,
                 onDismiss = {
                     opsViewModel.showLogViewerFor = null
-                    // Refresh container status when console is closed (KernelSU pattern)
-                    containerViewModel.refresh()
+                    // Refresh container status when console is closed (KernelSU pattern). Mid-run
+                    // the list would only show a half-done state, the operation refreshes at its end
+                    if (!isProcessing) containerViewModel.refresh()
                 },
                 onClear = {
                     opsViewModel.clearLogsBuffer(containerName)
                 },
-                isBlocking = isBlocking // Block dismissal when operation is running
+                isProcessing = isProcessing
             )
         }
 
@@ -440,9 +452,7 @@ fun ContainersScreen(
                 currentSize = if (op == SparseOp.RESIZE) container.sparseImageSizeGB else null,
                 onConfirm = { size ->
                     pendingSparseOperation = null
-                    scope.launch {
-                        opsViewModel.executeSparseOperation(container, op, size, onRefresh = { containerViewModel.refresh() })
-                    }
+                    opsViewModel.executeSparseOperation(container, op, size, onRefresh = { containerViewModel.refresh() })
                 },
                 onDismiss = { pendingSparseOperation = null }
             )

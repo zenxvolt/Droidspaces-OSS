@@ -63,6 +63,7 @@ fun ContainerCard(
     container: ContainerInfo,
     actions: ContainerCardActions = ContainerCardActions(),
     isOperationRunning: Boolean = false,
+    isAnyOperationRunning: Boolean = false,
     isExpanded: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -307,14 +308,18 @@ fun ContainerCard(
                         icon = rememberVectorPainter(Icons.Default.Edit),
                         label = context.getString(R.string.edit_container_configuration),
                         tint = MaterialTheme.colorScheme.primary,
+                        // A migrate or resize writes the config when it ends, over any edit made meanwhile
+                        enabled = !isOperationRunning,
                         onClick = actions.onEdit
                     )
 
+                    // The rest move, archive or delete a whole rootfs, one at a time for the whole app
                     if (!container.useSparseImage) {
                         ActionItem(
                             icon = painterResource(R.drawable.ic_disk),
                             label = context.getString(R.string.migrate_to_sparse_image),
                             tint = MaterialTheme.colorScheme.secondary,
+                            enabled = !isAnyOperationRunning,
                             onClick = actions.onMigrate
                         )
                     } else {
@@ -322,6 +327,7 @@ fun ContainerCard(
                             icon = painterResource(R.drawable.ic_disk),
                             label = context.getString(R.string.resize_sparse_image),
                             tint = MaterialTheme.colorScheme.secondary,
+                            enabled = !isAnyOperationRunning,
                             onClick = actions.onResize
                         )
                     }
@@ -330,6 +336,7 @@ fun ContainerCard(
                         icon = rememberVectorPainter(Icons.Default.FileDownload),
                         label = context.getString(R.string.export_container),
                         tint = MaterialTheme.colorScheme.tertiary,
+                        enabled = !isAnyOperationRunning,
                         onClick = actions.onExport
                     )
 
@@ -338,6 +345,7 @@ fun ContainerCard(
                         label = context.getString(R.string.uninstall_container_menu),
                         tint = MaterialTheme.colorScheme.error,
                         isBold = true,
+                        enabled = !isAnyOperationRunning,
                         onClick = actions.onUninstall
                     )
                 }
@@ -352,10 +360,13 @@ private fun ActionItem(
     label: String,
     tint: Color,
     isBold: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    val disabledColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Surface(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(52.dp),
         shape = RoundedCornerShape(12.dp),
         color = Color.Transparent
@@ -365,12 +376,12 @@ private fun ActionItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = if (enabled) tint else disabledColor, modifier = Modifier.size(20.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isBold) FontWeight.Bold else FontWeight.Medium,
-                color = if (isBold) tint else MaterialTheme.colorScheme.onSurface
+                color = if (!enabled) disabledColor else if (isBold) tint else MaterialTheme.colorScheme.onSurface
             )
         }
     }

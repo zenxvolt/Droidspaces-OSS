@@ -339,7 +339,7 @@ CONFIG_TMPFS_XATTR=y
             onDismiss = {
                 showLogViewer = false
             },
-            isBlocking = isCheckRunning
+            isProcessing = isCheckRunning
         )
     }
 }

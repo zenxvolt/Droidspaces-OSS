@@ -33,12 +33,12 @@ The state of the backend and the device at a glance. Pull down to refresh.
 
 Every installed container, with the buttons to run it. A card shows the name, **RUNNING** or **STOPPED**, the PID while it runs, the hostname, network mode, image size and resource limits, and the options that are turned on.
 
-- **Start**, **Stop** and **Restart**: run the operation and open a log window with the backend's output live. Close it once the operation finishes. **Restart** shows only while the container runs.
-- **View logs**, the page icon next to the state: opens the output of the last operation again.
+- **Start**, **Stop** and **Restart**: run the operation and open a log panel with the backend's output live. Drag it down to close it whenever you like, the operation carries on: the card's state spins until it ends, and a message with **View logs** then says how it went. An operation on a second container waits for the first to finish. **Restart** shows only while the container runs.
+- **View logs**, the page icon next to the state: opens the output of the running or the last operation again.
 - **Tap a running card**: opens its [details](#container-details). Tap a stopped card, or press and hold any card, for its menu.
 - **+**: adds a container, from the **Repository** or **Install from file**.
 
-The menu. Migrate, Resize, Export and Uninstall stop a running container first.
+The menu. Migrate, Resize, Export and Uninstall stop a running container first, and are greyed out while an operation runs.
 
 - **Edit Container Configuration**: the same form as at install time. Every setting on it is explained in [container settings](Features.md). Changes apply at the next start. One row is only here: **Container Type**, under Security & Boot, which converts the container between [privileged and unprivileged](Features.md#unprivileged-container).
 - **Migrate to a sparse image**: converts a directory container to an ext4 image file.
