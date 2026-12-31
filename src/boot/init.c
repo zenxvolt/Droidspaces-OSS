@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -28,7 +28,7 @@
  *
  * The proc instance is unmasked, so container root can reach the host
  * sysctls through /run/droidspaces/proc.  That is the price of
- * --allow-sandboxing and the help text says so. */
+ * --allow-sandboxing, and Documentation/Features.md says so. */
 static void mount_pristine_proc_sys(void) {
   mkdir("run/droidspaces/proc", 0755);
   mkdir("run/droidspaces/sys", 0755);
@@ -40,15 +40,14 @@ static void mount_pristine_proc_sys(void) {
     ds_warn("[SEC] pristine sysfs for sandboxing failed: %s", strerror(errno));
 }
 
-/* Park one of the host's sockets for init to bind to its place. It sits
- * behind directories only the host's root can search (Termux keeps its prefix
- * 0700), which root of the user namespace is not. */
+/* Park one of the host's sockets for init to bind to its place: by the time
+ * init does, the host's tree is gone from its namespace. */
 static void host_stage_socket(const char *src, const char *name,
                               const char *label) {
   char park[64];
   snprintf(park, sizeof(park), DS_PARK_DIR "/%s", name);
-  /* By descriptor, and a socket or nothing: /tmp/.X11-unix on a Linux host is
-   * everybody's to write in, and a link there must not pick what we bind. */
+  /* By descriptor, and a socket or nothing: a link must not pick what we
+   * bind. */
   struct stat st;
   int fd = open(src, O_PATH | O_NOFOLLOW | O_CLOEXEC);
   if (fd < 0 || fstat(fd, &st) < 0 || !S_ISSOCK(st.st_mode)) {
@@ -244,19 +243,9 @@ int boot_host_stage(struct ds_config *cfg) {
   }
   nftw("dev", shift_owner, 16, FTW_PHYS | FTW_MOUNT);
 
-  /* The servers were started before the monitor forked */
-  if (is_android()) {
-    if (cfg->x11)
-      host_stage_socket(TX11_SOCK_DIR "/" TX11_DISPLAY_SOCK, "x11", "X11");
-    if (cfg->virgl)
-      host_stage_socket(TX11_VIRGL_SOCKET, "virgl", "VirGL");
-    if (cfg->pulseaudio)
-      host_stage_socket(TX11_PULSE_SOCKET, "pulse", "PulseAudio");
-    if (cfg->anland && cfg->anland_sock[0])
-      host_stage_socket(cfg->anland_sock, "anland", "Anland");
-  } else if (cfg->x11) {
-    host_stage_socket(DS_X11_CONTAINER_DIR "/X0", "x11", "X11");
-  }
+  /* The broker was started before the monitor forked */
+  if (is_android() && cfg->anland && cfg->anland_sock[0])
+    host_stage_socket(cfg->anland_sock, "anland", "Anland");
 
   host_stage_binds(cfg);
   return 0;
@@ -274,7 +263,7 @@ int internal_boot(struct ds_config *cfg) {
 
   /* Pre-open the container log file before namespace isolation / pivot_root.
    * The FD survives mount namespace changes, ensuring all post-pivot logs
-   * (X11 bridge, bind mounts, init exec) are captured in the host log. */
+   * (socket bridge, bind mounts, init exec) are captured in the host log. */
   if (!cfg->unprivileged) /* boot_host_stage() opened it, we no longer can */
     ds_open_container_log(cfg);
 
@@ -282,7 +271,7 @@ int internal_boot(struct ds_config *cfg) {
    *
    * This block runs BEFORE any mount operations, while /proc still points to
    * the HOST /proc.  That means /proc/<our_pid>/ns/net is accessible to the
-   * monitor and it can move the veth peer into our netns.
+   * monitor and it can create the veth peer in our netns.
    *
    * Protocol:
    *   1. Close pipe ends we don't use.
@@ -390,7 +379,7 @@ int internal_boot(struct ds_config *cfg) {
     goto boot_fail;
   }
 
-  /* 4b. Force the image rootfs read-write - the single unified point covering
+  /* 5. Force the image rootfs read-write - the single unified point covering
    * fresh boot, restart, AND internal reboot.
    *
    * On shutdown/reboot OpenWrt remounts its root read-only, leaving our mount
@@ -410,19 +399,19 @@ int internal_boot(struct ds_config *cfg) {
               strerror(errno));
   }
 
-  /* 5. Set working directory to rootfs (required before pivot_root) */
+  /* 6. Set working directory to rootfs (required before pivot_root) */
   if (chdir(cfg->rootfs_path) < 0) {
     ds_error("Failed to chdir to '%s': %s", cfg->rootfs_path, strerror(errno));
     goto boot_fail;
   }
 
-  /* 6. Older builds handed the uuid across pivot_root in this file. cfg
+  /* 7. Older builds handed the uuid across pivot_root in this file. cfg
    * carries it in memory, so only the leftover goes. */
   unlink(".droidspaces-uuid");
 
-  /* 7. pivot_root parks the old root in .old_root, so that one must exist;
+  /* 8. pivot_root parks the old root in .old_root, so that one must exist;
    * the rest are mountpoints a rootfs normally ships anyway. Were .old_root a
-   * link, the host's tree would land behind it and step 21 not find it. */
+   * link, the host's tree would land behind it and step 27 not find it. */
   if (boot_dir(".old_root", 0755) < 0)
     goto boot_fail;
   const char *dirs[] = {"proc", "sys", "run", "tmp"};
@@ -434,14 +423,14 @@ int internal_boot(struct ds_config *cfg) {
       ds_error("Failed to create '%s': %s", dirs[i], strerror(errno));
     }
 
-  /* 8. Setup /dev (device nodes, devtmpfs) */
+  /* 9. Setup /dev (device nodes, devtmpfs) */
   if (!cfg->unprivileged && setup_dev(".", cfg->hw_access, cfg->gpu_mode,
                                       cfg->allow_vts, cfg->unprivileged) < 0) {
     ds_error("Failed to setup /dev.");
     goto boot_fail;
   }
 
-  /* 9. Log hardware access mode (BEFORE pivot_root) */
+  /* 10. Log hardware access mode (BEFORE pivot_root) */
   if (!cfg->reboot_cycle) {
     if (cfg->hw_access)
       ds_log("Setting up hardware access...");
@@ -451,7 +440,7 @@ int internal_boot(struct ds_config *cfg) {
       ds_log("Hardware access disabled: using isolated tmpfs...");
   }
 
-  /* 10. Mount virtual filesystems (proc, sys) */
+  /* 11. Mount virtual filesystems (proc, sys) */
   if (domount("proc", "proc", "proc", MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL) <
       0) {
     ds_error("Failed to mount procfs: %s", strerror(errno));
@@ -477,7 +466,7 @@ int internal_boot(struct ds_config *cfg) {
       (cfg->net_mode == DS_NET_NAT || cfg->net_mode == DS_NET_GATEWAY))
     ds_net_steer_rx_all("sys");
 
-  /* 10. Pre-create the cgroup mountpoint while /sys is still RW.
+  /* 12. Pre-create the cgroup mountpoint while /sys is still RW.
    * This allows us to mount cgroups onto it later even after /sys is RO. */
   mkdir_p("sys/fs/cgroup", 0755);
 
@@ -541,7 +530,7 @@ int internal_boot(struct ds_config *cfg) {
     }
   }
 
-  /* 11. Setup Cgroups AFTER locking down /sys.
+  /* 13. Setup Cgroups AFTER locking down /sys.
    * Mounting onto a directory on a RO parent is allowed for root, and it
    * ensures the sub-mount (tmpfs) is RW and independent of the parent's RO. */
   if (setup_cgroups(is_systemd, cfg->force_cgroupv1) < 0) {
@@ -549,31 +538,43 @@ int internal_boot(struct ds_config *cfg) {
     goto boot_fail;
   }
 
+  /* 14. Setup /run: always mount a fresh isolated tmpfs. */
   if (domount("tmpfs", "run", "tmpfs", MS_NOSUID | MS_NODEV, "mode=755") < 0) {
     ds_error("Failed to mount tmpfs at /run: %s", strerror(errno));
     goto boot_fail;
   }
 
-  /* 13. Setup /tmp: always mount a fresh isolated tmpfs.
-   * The X11 socket is bind-mounted into it later at /tmp/.X11-unix. */
+  /* 15. Setup /tmp: always mount a fresh isolated tmpfs. */
   if (domount("tmpfs", "tmp", "tmpfs", MS_NOSUID | MS_NODEV, "mode=1777") < 0)
     ds_warn("Failed to mount tmpfs at /tmp: %s", strerror(errno));
 
-  /* 15. Android-specific storage */
+  /* 16. Setup /dev/shm: systemd mounts it by itself and skips one that is
+   * there, but on Alpine nothing does, and shm_open() fails. Before the custom
+   * binds, so a bind onto it wins. With --hw-access /dev is the shared
+   * devtmpfs, and a container may have left a symlink in it. */
+  struct stat shm;
+  mkdir("dev/shm", 0755);
+  if (lstat("dev/shm", &shm) < 0 || !S_ISDIR(shm.st_mode))
+    ds_warn("/dev/shm is not a directory, not mounting it");
+  else if (domount("tmpfs", "dev/shm", "tmpfs", MS_NOSUID | MS_NODEV,
+                   "mode=1777") < 0)
+    ds_warn("Failed to mount tmpfs at /dev/shm: %s", strerror(errno));
+
+  /* 17. Android-specific storage */
   if (cfg->android_storage) {
     android_setup_storage(".");
   }
 
-  /* 16. Custom bind mounts */
+  /* 18. Custom bind mounts */
   if (!cfg->reboot_cycle && cfg->bind_count > 0)
     ds_log("Setting up %d custom bind mount(s)...", cfg->bind_count);
-  if (!cfg->unprivileged) /* after the pivot in that mode, see step 21 */
+  if (!cfg->unprivileged) /* after the pivot in that mode, see step 28 */
     setup_custom_binds(cfg, ".");
 
-  /* 17. pivot_root with MS_MOVE+chroot fallback for ramfs/rootfs environments
+  /* 19. pivot_root with MS_MOVE+chroot fallback for ramfs/rootfs environments
    * (e.g. Android recovery) where pivot_root(2) always returns EINVAL because
-   * the kernel refuses to pivot when new_root is on the same underlying fs as
-   * the current root (ramfs has no backing device, self-bind doesn't help).
+   * the current root is the kernel's initial rootfs, which has no parent mount
+   * and cannot be pivoted away from (self-bind doesn't help).
    * MS_MOVE atomically relocates the new root onto / and chroot(2) locks us
    * in - exactly what switch_root(8) does internally. */
   int used_ms_move = 0;
@@ -599,7 +600,7 @@ int internal_boot(struct ds_config *cfg) {
     goto boot_fail;
   }
 
-  /* 17b. Apply deferred mount propagation settings.
+  /* 20. Apply deferred mount propagation settings.
    * Switch to MS_SHARED only after relocation is complete. */
   if (cfg->privileged_mask & DS_PRIV_SHARED) {
     if (mount(NULL, "/", NULL, MS_REC | MS_SHARED, NULL) < 0) {
@@ -610,10 +611,10 @@ int internal_boot(struct ds_config *cfg) {
     }
   }
 
-  /* 18. Setup devpts (must be after pivot_root for newinstance) */
+  /* 21. Setup devpts (must be after pivot_root for newinstance) */
   setup_devpts(cfg->hw_access);
 
-  /* 18a. The console, from the devpts just mounted: a pty taken from the host
+  /* 22. The console, from the devpts just mounted: a pty taken from the host
    * sat root-owned in the host's /dev/pts for the container's whole life
    * (#369). /dev/ptmx is the fallback for a kernel without newinstance
    * support, where setup_devpts left nothing of our own to allocate from.
@@ -621,7 +622,7 @@ int internal_boot(struct ds_config *cfg) {
    * instance on the setup_devpts fallbacks. The caller's terminal is still
    * our stdin here, so its size goes on before anything is printed. */
   struct ds_tty_info con = {.master = -1, .slave = -1};
-  int console_slave = -1; /* step 24 takes it when the bind below fails */
+  int console_slave = -1; /* step 33 takes it when the bind below fails */
   if (ds_openpty("/dev/pts/ptmx", &con.master, &con.slave, con.name) < 0 &&
       ds_openpty("/dev/ptmx", &con.master, &con.slave, con.name) < 0) {
     ds_warn("Failed to allocate console PTY: %s", strerror(errno));
@@ -654,7 +655,7 @@ int internal_boot(struct ds_config *cfg) {
   ds_apply_jail_mask(cfg->hw_access, cfg->privileged_mask,
                      cfg->sandboxing_allowed);
 
-  /* 18b. Resource Visibility Virtualization
+  /* 23. Resource Visibility Virtualization
    * Always runs: uptime/loadavg are fundamental container features.
    * CPU/RAM spoofing is selectively enabled only when cgroup limits are set. */
   if (is_mountpoint("/proc")) {
@@ -665,14 +666,14 @@ int internal_boot(struct ds_config *cfg) {
     ds_warn("[VIRT] /proc not mounted, skipping virtualization.");
   }
 
-  /* 19. Configure rootfs networking (hostname, resolv.conf, etc). After the
+  /* 24. Configure rootfs networking (hostname, resolv.conf, etc). After the
    * custom binds, so a file the user binds onto /etc/resolv.conf is found
-   * mounted and left alone: step 21b for an unprivileged container. */
+   * mounted and left alone: step 28 for an unprivileged container. */
   if (!cfg->unprivileged)
     fix_networking_rootfs(cfg);
 
-  /* 20. Setup GPU groups and X11 socket (AFTER pivot_root). It opens files of
-   * the rootfs, and a symlink there must not lead into .old_root: step 21b
+  /* 25. Setup GPU groups and Anland socket (AFTER pivot_root). It opens files
+   * of the rootfs, and a symlink there must not lead into .old_root: step 28
    * for an unprivileged container. */
   if (!cfg->unprivileged)
     setup_hardware_access(cfg);
@@ -681,8 +682,8 @@ int internal_boot(struct ds_config *cfg) {
     ds_log("Booting '%s' (init: %s)...", cfg->container_name,
            cfg->custom_init[0] ? cfg->custom_init : DS_DEFAULT_INIT);
 
-  /* 20b. The config this boot uses, for the guest to read: scripts inside
-   * check net_mode= or enable_x11= here. It is information only, read-only,
+  /* 26. The config this boot uses, for the guest to read: scripts inside
+   * check net_mode= here. It is information only, read-only,
    * and the host never reads it back. Root in here can rewrite it, so what
    * the container booted with comes from its monitor (container/command.c). */
   mkdir("run/droidspaces", 0755);
@@ -696,14 +697,14 @@ int internal_boot(struct ds_config *cfg) {
   /* Legacy compatibility: write version to the marker directory root */
   write_file("run/droidspaces/version", DS_VERSION);
   if (cfg->foreground) {
-    printf(C_BOLD C_WHITE "\r\n(to exit from the foreground mode, press "
-                          "CTRL+ALT+Q)\r\n" C_RESET);
+    printf(C_BOLD "\r\n(to exit from the foreground mode, press "
+                  "CTRL+ALT+Q)\r\n" C_RESET);
     fflush(stdout);
   }
   printf("\r\n");
   fflush(stdout);
 
-  /* 21. Cleanup .old_root (skip when MS_MOVE fallback was used - there is no
+  /* 27. Cleanup .old_root (skip when MS_MOVE fallback was used - there is no
    * old root mountpoint to detach in that path). */
   if (!used_ms_move) {
     if (umount2("/.old_root", MNT_DETACH) < 0) {
@@ -716,7 +717,7 @@ int internal_boot(struct ds_config *cfg) {
     rmdir("/.old_root");
   }
 
-  /* 21b. Unprivileged: what boot_host_stage() parked goes to its place now,
+  /* 28. Unprivileged: what boot_host_stage() parked goes to its place now,
    * binds first and sockets after as in a normal container. Only now, with
    * the host's tree gone from our namespace: every path is resolved inside
    * the container, with the authority of its own root. */
@@ -727,14 +728,14 @@ int internal_boot(struct ds_config *cfg) {
     ds_setup_parked_sockets(cfg);
   }
 
-  /* 22. Set container identity for systemd/openrc */
+  /* 29. Set container identity for systemd/openrc */
   write_file(DS_SYSTEMD_CONTAINER_MARKER, "droidspaces");
 
-  /* 23. Clear environment and set container defaults */
+  /* 30. Clear environment and set container defaults */
   ds_env_boot_setup(cfg);
   ds_env_save("/run/droidspaces.env", cfg);
 
-  /* 23b. Integration with /etc/profile.d for universal sourcing */
+  /* 31. Integration with /etc/profile.d for universal sourcing */
   if (access("/etc/profile.d", F_OK) == 0) {
     const char *profile_link = "/etc/profile.d/droidspaces_env.sh";
     /* Always recreate - avoids TOCTOU and fixes stale symlinks after rootfs
@@ -745,7 +746,7 @@ int internal_boot(struct ds_config *cfg) {
     }
   }
 
-  /* 23c. Seccomp, then capabilities. Last, so every setup step above that
+  /* 32. Seccomp, then capabilities. Last, so every setup step above that
    * needs privileges (chown, chmod, mknod) is already done. */
   if (ds_seccomp_harden(cfg) < 0)
     goto boot_fail;
@@ -754,7 +755,7 @@ int internal_boot(struct ds_config *cfg) {
   ds_apply_capability_hardening(cfg->hw_access, cfg->privileged_mask,
                                 cfg->sandboxing_allowed);
 
-  /* 24. Redirect standard I/O to /dev/console. As in LXC, init leads a session
+  /* 33. Redirect standard I/O to /dev/console. As in LXC, init leads a session
    * but does not own the console: a getty has to take it, and from another
    * session only root of the initial user namespace may, so an unprivileged
    * container had no login prompt. */
@@ -795,7 +796,7 @@ int internal_boot(struct ds_config *cfg) {
     }
   }
 
-  /* 25. EXEC INIT */
+  /* 34. EXEC INIT */
   char *init_bin =
       cfg->custom_init[0] ? cfg->custom_init : (char *)DS_DEFAULT_INIT;
   char *init_args[16];

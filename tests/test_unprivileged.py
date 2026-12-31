@@ -178,6 +178,10 @@ class Identity(UnprivTest):
     def test_our_own_mounts_work(self):
         self.assertEqual(self.c.sh("mount -t tmpfs none /mnt && echo ok && umount /mnt"), "ok")
 
+    def test_dev_shm_is_mounted(self):
+        self.assertEqual(self.c.fstype("/dev/shm"), "tmpfs")
+        self.assertEqual(self.c.sh("echo x > /dev/shm/mine && cat /dev/shm/mine", user="tester"), "x")
+
     def test_device_nodes_cannot_be_made(self):
         p = self.c.run("mknod", "/tmp/sda", "b", "8", "0", check=False)
         self.assertNotEqual(p.returncode, 0)
@@ -545,12 +549,6 @@ class Symlinks(UnprivTest):
         c.start("--unprivileged", "--gpu")
         self.assertNotIn("outside", c.sh("cat /etc/group 2>/dev/null; true"))
         self.assertEqual(c.sh("ls -d /.old_root 2>/dev/null; true"), "")
-
-    def test_the_x11_socket_still_gets_in(self):
-        if not os.path.exists("/tmp/.X11-unix/X0"):
-            self.skipTest("host has no X11 socket at /tmp/.X11-unix/X0")
-        c = self.container("unpriv-x11", "-X")
-        self.assertEqual(c.sh("[ -S /tmp/.X11-unix/X0 ] && stat -c %a /tmp/.X11-unix"), "1777")
 
 
 class Fallbacks(UnprivTest):

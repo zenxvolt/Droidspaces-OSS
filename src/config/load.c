@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -42,6 +42,10 @@ static long long parse_ll_positive(const char *val) {
 }
 
 static void parse_bind_mounts(const char *value, struct ds_config *cfg) {
+  /* An empty value clears the list, see ds_parse_iface_csv() */
+  if (!value[0])
+    free_config_binds(cfg);
+
   char copy[4096], err[256];
   safe_strncpy(copy, value, sizeof(copy));
   char *saveptr;
@@ -55,8 +59,6 @@ static void parse_bind_mounts(const char *value, struct ds_config *cfg) {
   }
 }
 
-/* A key parsed here must also be written by ds_config_serialize_known() in
- * config/save.c, or the next save drops its value. */
 int ds_config_load(const char *config_path, struct ds_config *cfg) {
   FILE *f = fopen(config_path, "re");
   if (!f) {
@@ -87,7 +89,9 @@ static void add_unknown_line(struct ds_config *cfg, const char *line) {
 }
 
 /* The parser behind ds_config_load, for a config that is not a file: the one
- * a monitor sends over its command socket. */
+ * a monitor sends over its command socket. A key parsed here must also be
+ * written by ds_config_serialize_known() in config/save.c, or the next save
+ * drops its value. */
 int ds_config_load_file(FILE *f, struct ds_config *cfg) {
   /* Clear existing unknown lines to avoid duplication on re-load */
   free_config_unknown_lines(cfg);
@@ -141,21 +145,10 @@ int ds_config_load_file(FILE *f, struct ds_config *cfg) {
       cfg->hw_access = parse_bool(val);
     } else if (strcmp(key, "enable_gpu_mode") == 0) {
       cfg->gpu_mode = parse_bool(val);
-    } else if (strcmp(key, "enable_x11") == 0 ||
-               strcmp(key, "enable_termux_x11") == 0) { /* old key */
-      cfg->x11 = parse_bool(val);
-    } else if (strcmp(key, "tx11_extra_flags") == 0) {
-      free(cfg->tx11_extra_flags);
-      cfg->tx11_extra_flags = val[0] ? strdup(val) : NULL;
-    } else if (strcmp(key, "enable_virgl") == 0) {
-      cfg->virgl = parse_bool(val);
-    } else if (strcmp(key, "virgl_extra_flags") == 0) {
-      free(cfg->virgl_extra_flags);
-      cfg->virgl_extra_flags = val[0] ? strdup(val) : NULL;
-    } else if (strcmp(key, "enable_pulseaudio") == 0) {
-      cfg->pulseaudio = parse_bool(val);
     } else if (strcmp(key, "enable_anland") == 0) {
       cfg->anland = parse_bool(val);
+    } else if (strcmp(key, "enable_zygone") == 0) {
+      cfg->zygone = parse_bool(val);
     } else if (strcmp(key, "selinux_permissive") == 0) {
       cfg->selinux_permissive = parse_bool(val);
     } else if (strcmp(key, "allow_sandboxing") == 0 ||
@@ -293,7 +286,11 @@ int ds_config_load_file(FILE *f, struct ds_config *cfg) {
                 "ignored",
                 DS_MAX_UPSTREAM_IFACES);
     } else if (strcmp(key, "port_forwards") == 0) {
-      /* HOST[:CONTAINER][/proto] list, each side PORT or START-END */
+      /* HOST[:CONTAINER][/proto] list, each side PORT or START-END. An empty
+       * value clears the list, see ds_parse_iface_csv(). */
+      if (!val[0])
+        cfg->port_forward_count = 0;
+
       char copy[1024], err[128];
       safe_strncpy(copy, val, sizeof(copy));
       char *pf_saveptr;

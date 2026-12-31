@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -154,9 +154,8 @@ long ds_clk_tck(void) {
 }
 
 /* Field n of /proc/<pid>/stat, numbered as proc(5) does, read into buf, or
- * NULL. Counted from the last ')' because comm may hold spaces: the
- * Termux:X11 server's is "termux-x11 com.", which threw a plain whitespace
- * split off by one. */
+ * NULL. Counted from the last ')' because comm may hold spaces,
+ * which throw a plain whitespace split off by one. */
 const char *proc_stat_field(pid_t pid, int n, char *buf, size_t size) {
   char path[64];
   snprintf(path, sizeof(path), "/proc/%d/stat", (int)pid);

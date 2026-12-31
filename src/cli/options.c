@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -125,9 +125,6 @@ const struct option long_options[] = {
     {"dns", required_argument, 0, 'd'},
     {"foreground", no_argument, 0, 'f'},
     {"hw-access", no_argument, 0, 'H'},
-    {"x11", no_argument, 0, 'X'},
-    {"termux-x11", no_argument, 0, 'X'}, /* old name, kept for scripts */
-    {"tx11-flags", required_argument, 0, 271},
     {"disable-ipv6", no_argument, 0, 'I'},
     {"enable-android-storage", no_argument, 0, 'S'},
     {"selinux-permissive", no_argument, 0, 'P'},
@@ -151,10 +148,8 @@ const struct option long_options[] = {
     {"privileged", required_argument, 0, 264},
     {"nat-ip", required_argument, 0, 262},
     {"gpu", no_argument, 0, 263},
-    {"virgl", no_argument, 0, 270},
-    {"virgl-flags", required_argument, 0, 272},
-    {"pulse-audio", no_argument, 0, 273},
     {"anland", no_argument, 0, 283},
+    {"zygone", no_argument, 0, 290},
     {"gateway", required_argument, 0, 274},
     {"gateway-container", required_argument, 0, 274},
     {"gateway-net", required_argument, 0, 275},
@@ -266,8 +261,8 @@ void ds_report_bad_option(char **argv, const char *prog) {
 
 /* Every command main dispatches. A new one goes here and in usage.c. */
 static const char *const commands[] = {
-    "start", "stop",  "restart", "enter",   "run",  "info",   "pid", "show",
-    "scan",  "check", "help",    "version", "mode", "daemon", NULL};
+    "start", "stop", "restart", "enter", "console", "run",  "info",   "pid",
+    "show",  "scan", "check",   "help",  "version", "mode", "daemon", NULL};
 
 /* 0 for a known command. Otherwise one line naming the closest real one, or
  * where to look, and -1, before anything needs root or the daemon. */
@@ -379,25 +374,11 @@ int ds_apply_cli_overrides(int argc, char **argv, struct ds_config *cfg,
     case 'H':
       cfg->hw_access = 1;
       break;
-    case 'X':
-      cfg->x11 = 1;
-      break;
-    case 271:
-      free(cfg->tx11_extra_flags);
-      cfg->tx11_extra_flags = optarg[0] ? strdup(optarg) : NULL;
-      break;
-    case 270:
-      cfg->virgl = 1;
-      break;
-    case 272:
-      free(cfg->virgl_extra_flags);
-      cfg->virgl_extra_flags = optarg[0] ? strdup(optarg) : NULL;
-      break;
-    case 273:
-      cfg->pulseaudio = 1;
-      break;
     case 283:
       cfg->anland = 1;
+      break;
+    case 290:
+      cfg->zygone = 1;
       break;
     case 274:
       safe_strncpy(cfg->gateway_container, optarg,
@@ -454,6 +435,10 @@ int ds_apply_cli_overrides(int argc, char **argv, struct ds_config *cfg,
       cfg->volatile_mode = 1;
       break;
     case 'B': {
+      /* An empty value clears the list, see ds_parse_iface_csv() */
+      if (!optarg[0])
+        free_config_binds(cfg);
+
       /* Tokenize a copy: strtok_r on optarg writes NULs into argv, which
        * would corrupt the second pass restart runs over the same argv. */
       char *dup = strdup(optarg);
@@ -489,7 +474,11 @@ int ds_apply_cli_overrides(int argc, char **argv, struct ds_config *cfg,
       break;
 
     case 258: {
-      /* --port HOST[:CONTAINER][/proto], comma-separated, ranges allowed */
+      /* --port HOST[:CONTAINER][/proto], comma-separated, ranges allowed.
+       * An empty value clears the list, see ds_parse_iface_csv(). */
+      if (!optarg[0])
+        cfg->port_forward_count = 0;
+
       char tmp[1024], err[128], *saveptr;
       safe_strncpy(tmp, optarg, sizeof(tmp));
       for (char *tok = strtok_r(tmp, ",", &saveptr); tok;
@@ -521,8 +510,8 @@ int ds_apply_cli_overrides(int argc, char **argv, struct ds_config *cfg,
 
     case 262: {
       /* --nat-ip: static container IP inside the NAT subnet.
-       * Only a basic format check here - subnet + uniqueness validation
-       * happens in ds_net_resolve_static_ip() inside start_rootfs(). */
+       * Format and subnet are checked here, uniqueness by
+       * ds_net_resolve_static_ip() when the container starts. */
       char _errbuf[128];
       if (ds_net_validate_static_ip(optarg, _errbuf, sizeof(_errbuf)) != 0) {
         ds_error("--nat-ip '%s' is invalid: %s", optarg, _errbuf);

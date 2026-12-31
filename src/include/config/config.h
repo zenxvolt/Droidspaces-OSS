@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -85,11 +85,11 @@ typedef enum {
   DS_INIT_UNKNOWN = 0,
   DS_INIT_SYSTEMD,  /* SIGRTMIN+3 */
   DS_INIT_PROCD,    /* SIGUSR2    -- OpenWrt; SIGTERM = reboot there! */
-  DS_INIT_OPENRC,   /* SIGTERM    */
+  DS_INIT_OPENRC,   /* SIGPWR     */
   DS_INIT_RUNIT,    /* stopit flag + SIGCONT */
   DS_INIT_S6,       /* SIGUSR2    */
   DS_INIT_BUSYBOX,  /* SIGUSR2    */
-  DS_INIT_SYSVINIT, /* SIGTERM    */
+  DS_INIT_SYSVINIT, /* runlevel 0 over initctl, else SIGPWR */
 } ds_init_type_t;
 
 /* Container configuration - replaces all global variables */
@@ -110,27 +110,22 @@ struct ds_config {
   char macvlan_parent[IFNAMSIZ];     /* --macvlan-parent= host NIC */
   uint32_t macvlan_mode;             /* MACVLAN_MODE_*, 0 = bridge */
 
-  /* UUID for PID discovery */
+  /* UUID, made on the first start and kept. Nothing is found by it any more */
   char uuid[DS_UUID_LEN + 1];
 
   /* Flags */
-  int foreground; /* --foreground */
-  int hw_access;  /* --hw-access */
-  int gpu_mode;   /* --gpu: mirror GPU nodes into isolated tmpfs /dev */
-  int x11; /* -X, --x11: bridge host X11 socket (launches Termux:X11 on Android)
-            */
-  char *tx11_extra_flags;  /* --tx11-flags "..." (heap, NULL if unset) */
-  int virgl;               /* --virgl (Android only) */
-  char *virgl_extra_flags; /* --virgl-flags "..." (heap, NULL if unset) */
-  int pulseaudio;          /* --pulse-audio (Android only) */
-  int anland;              /* --anland: embed anland display daemon (Android) */
-  int volatile_mode;       /* --volatile */
-  int unprivileged;        /* --unprivileged: run in a user namespace */
-  int disable_ipv6;        /* --disable-ipv6 */
-  int android_storage;     /* --enable-android-storage */
-  int selinux_permissive;  /* --selinux-permissive */
-  int sandboxing_allowed;  /* --allow-sandboxing */
-  int allow_vts;           /* --allow-vts: leave host VTs unmasked in hw mode */
+  int foreground;         /* --foreground */
+  int hw_access;          /* --hw-access */
+  int gpu_mode;           /* --gpu: mirror GPU nodes into isolated tmpfs /dev */
+  int anland;             /* --anland: embed anland display daemon (Android) */
+  int zygone;             /* --zygone: bind Zygone's screen in (Android) */
+  int volatile_mode;      /* --volatile */
+  int unprivileged;       /* --unprivileged: run in a user namespace */
+  int disable_ipv6;       /* --disable-ipv6 */
+  int android_storage;    /* --enable-android-storage */
+  int selinux_permissive; /* --selinux-permissive */
+  int sandboxing_allowed; /* --allow-sandboxing */
+  int allow_vts;          /* --allow-vts: leave host VTs unmasked in hw mode */
   int allow_swap;    /* --allow-swap: a memory-limited container may use swap */
   int swap_uncapped; /* runtime, never saved: no swap cap is in force */
   int net_bridgeless;  /* Probe result: no CONFIG_BRIDGE, use PTP NAT */
@@ -149,12 +144,9 @@ struct ds_config {
   /* Runtime state */
   char volatile_dir[PATH_MAX]; /* temporary overlay dir */
   pid_t container_pid;         /* PID 1 of the container (host view) */
-  pid_t x11_pid;               /* PID of the Termux-X11 server process */
-  pid_t virgl_pid;             /* PID of the VirGL server process */
-  pid_t pulse_pid;             /* PID of the PulseAudio daemon process */
   pid_t anland_pid;            /* PID of the anland display daemon process */
   char anland_sock[108]; /* host socket of the anland daemon, sun_path size */
-  int is_img_mount;      /* 1 if rootfs was loop-mounted from .img */
+  int is_img_mount;      /* 1 if the rootfs is an image or block device */
   char img_mount_point[PATH_MAX]; /* where the .img was mounted */
   ds_init_type_t init_type;       /* detected container PID 1 init family */
   char custom_init[PATH_MAX]; /* --init=PATH override (default: /sbin/init) */
@@ -175,13 +167,13 @@ struct ds_config {
   int config_file_specified;
   int config_file_existed;
 
-  /* Terminal (console + ttys) */
+  /* The container's console */
   struct ds_tty_info console;
   /* The console travels on these socketpairs. Init allocates it from the
    * container's own devpts and sends the pair up console_sock[1]; the monitor
-   * reads [0] and keeps a copy. A foreground start also gets the pair, over
-   * console_fwd[1]; only the start command holds console_fwd[0], so once it
-   * is gone the monitor sees end of file there and adopts the console. */
+   * reads [0]. Its command socket's thread passes the clients of the console
+   * command the same way. A foreground start is a client too: the monitor
+   * holds console_fwd[1], only the start command holds [0]. */
   int console_sock[2];
   int console_fwd[2];
 
@@ -220,8 +212,8 @@ struct ds_config {
   long long pids_limit;
   char cpuset_cpus[DS_CPUSET_LEN]; /* "0-3,6", empty = any CPU */
 
-  /* Resource virtualization (auto-enabled when limits are set) */
-  struct timespec start_time; /* container start time (CLOCK_MONOTONIC) */
+  /* Resource virtualization (uptime and loadavg always, the rest by limit) */
+  struct timespec start_time; /* container start time (CLOCK_BOOTTIME) */
   unsigned long ns_inode;     /* PID namespace inode for PID-recycling guard */
 };
 
@@ -267,10 +259,10 @@ const char *ds_net_mode_name(enum ds_net_mode mode);
 uint32_t ds_parse_macvlan_mode(const char *s);
 const char *ds_macvlan_mode_name(uint32_t mode);
 
-/* One SRC:DEST[:ro] or HOST[:CONTAINER][/proto] spec into cfg, cut up in
- * place. 0 stored, 1 skipped as a duplicate or overlap (port forwards only,
- * already warned about), -1 with the reason in err, DS_BIND_BAD_OPTION the same
- * for a bind with an option we do not know. */
+/* One SRC:DEST[:ro][:owner[=UID]] or HOST[:CONTAINER][/proto] spec into cfg,
+ * cut up in place. 0 stored, 1 skipped (port forwards only: an exact duplicate,
+ * or an overlap already warned about), -1 with the reason in err,
+ * DS_BIND_BAD_OPTION the same for a bind with an option we do not know. */
 #define DS_BIND_BAD_OPTION (-2)
 int ds_parse_bind_spec(char *spec, struct ds_config *cfg, char *err,
                        size_t err_size);

@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -7,8 +7,9 @@
 
 #include "droidspaces.h"
 
-/* A key written here must also be parsed by ds_config_load() in config/load.c.
- * Otherwise it is read back as an unknown line and saved twice. */
+/* A key written here must also be parsed by ds_config_load_file() in
+ * config/load.c. Otherwise it is read back as an unknown line and saved
+ * twice. */
 static void ds_config_serialize_known(FILE *f, struct ds_config *cfg) {
   fprintf(f, "# Droidspaces Container Configuration\n");
   fprintf(f, "# Generated automatically - Changes may be overwritten\n\n");
@@ -25,16 +26,10 @@ static void ds_config_serialize_known(FILE *f, struct ds_config *cfg) {
     fprintf(f, "rootfs_path=%s\n", cfg->rootfs_path);
 
   fprintf(f, "disable_ipv6=%d\n", cfg->disable_ipv6);
-  fprintf(f, "enable_x11=%d\n", cfg->x11);
   if (is_android()) {
     fprintf(f, "enable_android_storage=%d\n", cfg->android_storage);
-    if (cfg->tx11_extra_flags)
-      fprintf(f, "tx11_extra_flags=%s\n", cfg->tx11_extra_flags);
-    fprintf(f, "enable_virgl=%d\n", cfg->virgl);
-    if (cfg->virgl_extra_flags)
-      fprintf(f, "virgl_extra_flags=%s\n", cfg->virgl_extra_flags);
-    fprintf(f, "enable_pulseaudio=%d\n", cfg->pulseaudio);
     fprintf(f, "enable_anland=%d\n", cfg->anland);
+    fprintf(f, "enable_zygone=%d\n", cfg->zygone);
   }
   fprintf(f, "enable_hw_access=%d\n", cfg->hw_access);
   fprintf(f, "enable_gpu_mode=%d\n", cfg->gpu_mode);

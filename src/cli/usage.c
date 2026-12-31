@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -8,7 +8,7 @@
 #include "droidspaces.h"
 
 void print_ds_banner(void) {
-  printf(C_CYAN C_BOLD "Welcome to " C_WHITE DS_PROJECT_NAME
+  printf(C_CYAN C_BOLD "Welcome to " C_RESET C_BOLD DS_PROJECT_NAME
                        " v" DS_VERSION C_CYAN " !" C_RESET "\r\n\r\n");
   fflush(stdout);
 }
@@ -31,6 +31,7 @@ void print_usage(void) {
          "  stop                      Stop one or more containers\n"
          "  restart                   Restart a container\n"
          "  enter [user]              Enter a running container\n"
+         "  console                   Attach to a running container's console\n"
          "  run [--] <cmd> [args]     Run a command in a running container\n"
          "  info                      Show detailed container info\n"
          "  pid                       Show the live PID of the container init\n"
@@ -91,12 +92,11 @@ void print_usage(void) {
       "      --allow-vts           Leave host VTs (tty1-6) visible with "
       "--hw-access\n"
       "      --gpu                 Enable GPU acceleration nodes\n"
-      "  -X, --x11                 Bridge host X11 display into the container\n"
       "      --anland              Embed the anland display daemon "
       "(Android)\n"
-      "      --virgl               Configure VirGL 3D acceleration support\n"
-      "      --pulse-audio         Configure PulseAudio sound server "
-      "support\n\n");
+      "      --zygone              Show the desktop on the phone's screen "
+      "with Zygone\n"
+      "                            (Android, needs the Zygone module)\n\n");
 
   printf(C_BOLD "Options (Resource Limits):" C_RESET "\n"
                 "      --memory=LIMIT        Memory limit (e.g. 512M, 2G)\n"
@@ -136,9 +136,6 @@ void print_usage(void) {
       "                            e.g. -B /data:/data -B /tmp:/tmp\n"
       "                            e.g. -B /data:/data,/tmp:/tmp\n"
       "      --init=PATH           Custom init binary (default: /sbin/init)\n"
-      "      --tx11-flags=\"FLAGS\"    Extra flags passed to termux-x11\n"
-      "      --virgl-flags=\"FLAGS\"   Extra flags passed to "
-      "virgl_test_server_android\n"
       "  -f, --foreground          Run in foreground (attach console)\n"
       "  -u, --user=USER           Run command as USER (for 'run' command "
       "only)\n"
@@ -148,6 +145,11 @@ void print_usage(void) {
       "      --reset               Reset config to defaults (keeps "
       "name/rootfs\n"
       "                            and --unprivileged)\n"
+      "                            --bind, --port and --upstream add to what "
+      "is\n"
+      "                            saved: an empty value, as in --port=, "
+      "clears\n"
+      "                            that list\n"
       "      --json                JSON output (show, info, check)\n"
       "      --help                Show this help message\n"
       "      --version             Show version information\n\n");

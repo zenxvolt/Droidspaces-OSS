@@ -1,5 +1,5 @@
 /*
- * Droidspaces v7 - High-performance Container Runtime
+ * Droidspaces v8 - High-performance Container Runtime
  *
  * Copyright (C) 2026 ravindu644 <droidcasts@protonmail.com>
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -52,7 +52,6 @@ int ds_seccomp_mount_api_shim(const struct ds_config *cfg);
 int set_selinux_context(const char *path, const char *context);
 void ds_set_selinux_permissive(int enable);
 int ds_get_selinux_status(void);
-int get_selinux_context(const char *path, char *buf, size_t size);
 void ds_selinux_enter_domain(void);
 
 #endif /* DS_SECURITY_SECURITY_H */
