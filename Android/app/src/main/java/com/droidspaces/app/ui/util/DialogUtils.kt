@@ -6,13 +6,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.droidspaces.app.R
-import com.droidspaces.app.ui.component.DsDialog
 import com.droidspaces.app.ui.component.DialogDismissButton
 import com.droidspaces.app.ui.component.DialogFooterRow
+import com.droidspaces.app.ui.component.DsDialog
+import com.droidspaces.app.ui.component.cardBorder
 import com.droidspaces.app.ui.theme.MonoSmall
 
 /** Short work that nobody can leave: a loading indicator, what happens, and to what. It cannot be closed. */
@@ -52,6 +53,7 @@ fun ErrorLogsDialog(
         Column(
             Modifier
                 .fillMaxWidth()
+                .cardBorder()
                 .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.largeIncreased)
                 .padding(16.dp)
         ) {
