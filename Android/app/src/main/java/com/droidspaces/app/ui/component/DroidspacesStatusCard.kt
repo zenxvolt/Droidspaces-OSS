@@ -195,6 +195,8 @@ private fun StateCard(
             .padding(bottom = 12.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.largeIncreased)
+            // A coloured card stands out by itself
+            .then(if (container == MaterialTheme.colorScheme.surfaceContainer) Modifier.cardBorder() else Modifier)
             .drawBehind { drawRect(fill.value) }
             .then(
                 if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)

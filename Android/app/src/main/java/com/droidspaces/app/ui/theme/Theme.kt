@@ -32,7 +32,7 @@ private fun ColorScheme.neutral(dark: Boolean): ColorScheme = if (dark) copy(
     surfaceVariant = Color(0xFFEBEBEB), onSurfaceVariant = Color(0xFF66676A),
     secondaryContainer = Color(0xFFE4E5E7), onSecondaryContainer = Color(0xFF1A1A1A),
     inverseSurface = Color(0xFF2C2D2F), inverseOnSurface = Color(0xFFF4F4F4),
-    outline = Color(0xFF85868A), outlineVariant = Color(0xFFEBEBEB),
+    outline = Color(0xFF85868A), outlineVariant = Color(0xFFE5E5E8),
     surfaceBright = Color(0xFFFFFFFF), surfaceDim = Color(0xFFDEDEDE),
     surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFAFAFA),
     surfaceContainer = Color(0xFFF7F7F7), surfaceContainerHigh = Color(0xFFF2F2F2),

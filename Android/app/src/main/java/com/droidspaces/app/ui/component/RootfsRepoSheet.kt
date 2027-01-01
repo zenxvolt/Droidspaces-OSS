@@ -488,7 +488,7 @@ private fun RepoManagerDialog(
                     val listState = rememberLazyListState()
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.scrollbar(listState).clip(MaterialTheme.shapes.largeIncreased),
+                        modifier = Modifier.scrollbar(listState).clip(MaterialTheme.shapes.largeIncreased).cardBorder(),
                         verticalArrangement = Arrangement.spacedBy(GroupGap)
                     ) {
                         items(repos, key = { it.second }) { (name, url) ->

@@ -3,6 +3,7 @@ package com.droidspaces.app.ui.component
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,10 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -66,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import com.droidspaces.app.R
 import com.droidspaces.app.ui.theme.MonoMedium
 import com.droidspaces.app.ui.theme.MonoSmall
+import com.droidspaces.app.ui.theme.isDark
 import com.droidspaces.app.ui.util.LoadingIndicator
 import com.droidspaces.app.ui.util.LoadingSize
 
@@ -85,7 +92,7 @@ fun RowGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
     val inset = rowInset()
     Column(
         // The rows cover all of it but the gaps between them
-        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.largeIncreased).drawBehind {
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.largeIncreased).cardBorder().drawBehind {
             drawRect(line)
             val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - inset.toPx()
             drawRect(card, Offset(start, 0f), Size(inset.toPx(), size.height))
@@ -113,7 +120,33 @@ fun Modifier.groupRow(index: Int, count: Int): Modifier {
     val outer = MaterialTheme.shapes.largeIncreased.topStart
     val top: CornerSize = if (index == 0) outer else inner
     val bottom: CornerSize = if (index == count - 1) outer else inner
-    return clip(RoundedCornerShape(top, top, bottom, bottom)).background(MaterialTheme.colorScheme.surfaceContainer)
+    return clip(RoundedCornerShape(top, top, bottom, bottom)).cardBorderPart(index == 0, index == count - 1).background(MaterialTheme.colorScheme.surfaceContainer)
+}
+
+/**
+ * The fine line around a card, in light mode only: there a white card hardly stands out from the
+ * screen. Goes after the card's clip and before its background.
+ */
+@Composable
+fun Modifier.cardBorder(shape: Shape = MaterialTheme.shapes.largeIncreased): Modifier =
+    if (MaterialTheme.colorScheme.isDark) this else border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+
+/** The part of a [cardBorder] that runs past one row of a card made of several, the [first] and [last] with its corners. */
+@Composable
+fun Modifier.cardBorderPart(first: Boolean, last: Boolean): Modifier {
+    if (MaterialTheme.colorScheme.isDark) return this
+    val color = MaterialTheme.colorScheme.outlineVariant
+    return drawWithContent {
+        drawContent()
+        val line = 1.dp.toPx()
+        val radius = 20.dp.toPx()
+        // The whole card's outline, with the ends this row does not have out of sight
+        val top = if (first) line / 2 else -2 * radius
+        val bottom = if (last) size.height - line / 2 else size.height + 2 * radius
+        clipRect {
+            drawRoundRect(color, Offset(line / 2, top), Size(size.width - line, bottom - top), CornerRadius(radius - line / 2), Stroke(line))
+        }
+    }
 }
 
 /** The label above a group. */

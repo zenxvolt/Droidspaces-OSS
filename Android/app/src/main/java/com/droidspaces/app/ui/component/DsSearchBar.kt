@@ -33,7 +33,7 @@ fun DsSearchBar(
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().cardBorder(CircleShape),
         placeholder = {
             Text(
                 placeholder,

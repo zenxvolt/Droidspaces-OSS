@@ -88,6 +88,7 @@ import com.droidspaces.app.ui.component.RowIcon
 import com.droidspaces.app.ui.component.SettingsGroup
 import com.droidspaces.app.ui.component.SwitchItem
 import com.droidspaces.app.ui.component.WarningBlock
+import com.droidspaces.app.ui.component.cardBorder
 import com.droidspaces.app.ui.component.groupRow
 import com.droidspaces.app.ui.component.screenGutter
 import com.droidspaces.app.ui.component.scrollbar
@@ -544,6 +545,7 @@ private fun LanguagePickerDialog(
                 .heightIn(max = DialogListHeight)
                 .scrollbar(listState)
                 .clip(MaterialTheme.shapes.largeIncreased)
+                .cardBorder()
                 .selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(GroupGap)
         ) {

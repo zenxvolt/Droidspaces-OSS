@@ -389,7 +389,7 @@ components:
 > 20dp card with a hairline between its rows. Settings have no icons, and a short value stands at the
 > end of its row. Tabs, Settings and a container's page have a large title that moves up into the bar.
 > A distro's icon has the distro's own colour while it runs. Buttons have 16dp corners, a menu is one
-> plain card, and the picked tab has no pill.
+> plain card, and the picked tab has no pill. In light mode every card has a fine border (`cardBorder`).
 
 # DESIGN.md
 

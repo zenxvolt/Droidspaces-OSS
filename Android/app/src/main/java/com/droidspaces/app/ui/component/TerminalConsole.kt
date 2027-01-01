@@ -46,6 +46,7 @@ fun TerminalConsole(logs: List<Pair<Int, String>>, modifier: Modifier = Modifier
         state = state,
         modifier = modifier
             .clip(MaterialTheme.shapes.largeIncreased)
+            .cardBorder()
             .background(MaterialTheme.colorScheme.surfaceContainer),
         contentPadding = PaddingValues(16.dp)
     ) {

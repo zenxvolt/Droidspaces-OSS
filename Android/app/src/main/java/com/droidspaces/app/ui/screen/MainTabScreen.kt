@@ -84,6 +84,7 @@ import com.droidspaces.app.ui.component.NavRow
 import com.droidspaces.app.ui.component.PullToRefreshWrapper
 import com.droidspaces.app.ui.component.SettingsGroup
 import com.droidspaces.app.ui.component.SystemInfoCard
+import com.droidspaces.app.ui.component.cardBorder
 import com.droidspaces.app.ui.component.groupRow
 import com.droidspaces.app.ui.component.isShortHeight
 import com.droidspaces.app.ui.component.rowInset
@@ -522,7 +523,7 @@ private fun HomeTabContent(
 /** One of the two counts on Home, leading to the tab it counts. */
 @Composable
 private fun CountTile(count: Int, label: String, onClick: () -> Unit, modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
-    Column(modifier.fillMaxHeight().clip(MaterialTheme.shapes.largeIncreased).groupRow().clickable(role = Role.Button, onClick = onClick).padding(rowInset(), 16.dp)) {
+    Column(modifier.fillMaxHeight().clip(MaterialTheme.shapes.largeIncreased).cardBorder().groupRow().clickable(role = Role.Button, onClick = onClick).padding(rowInset(), 16.dp)) {
         Text(count.toString(), style = MaterialTheme.typography.headlineMedium, color = color)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

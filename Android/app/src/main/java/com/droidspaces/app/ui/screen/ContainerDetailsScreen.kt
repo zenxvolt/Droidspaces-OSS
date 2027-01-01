@@ -63,6 +63,7 @@ import com.droidspaces.app.ui.component.LoginUserRow
 import com.droidspaces.app.ui.component.NavRow
 import com.droidspaces.app.ui.component.SettingsGroup
 import com.droidspaces.app.ui.component.UsageMeter
+import com.droidspaces.app.ui.component.cardBorder
 import com.droidspaces.app.ui.component.groupRow
 import com.droidspaces.app.ui.component.screenGutter
 import com.droidspaces.app.ui.util.AnimatedListEntry
@@ -321,6 +322,7 @@ private fun WayIn(icon: ImageVector, label: String, modifier: Modifier, onClick:
         modifier
             .fillMaxHeight()
             .clip(MaterialTheme.shapes.largeIncreased)
+            .cardBorder()
             .groupRow()
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 88.dp)

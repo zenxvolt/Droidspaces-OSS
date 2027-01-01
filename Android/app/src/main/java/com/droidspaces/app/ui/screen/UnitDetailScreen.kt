@@ -27,6 +27,8 @@ import com.droidspaces.app.ui.component.FactLine
 import com.droidspaces.app.ui.component.GroupBlock
 import com.droidspaces.app.ui.component.GroupHeader
 import com.droidspaces.app.ui.component.SettingsGroup
+import com.droidspaces.app.ui.component.cardBorder
+import com.droidspaces.app.ui.component.cardBorderPart
 import com.droidspaces.app.ui.component.rememberCodeScrollState
 import com.droidspaces.app.ui.component.screenGutter
 import com.droidspaces.app.ui.theme.JetBrainsMono
@@ -35,8 +37,8 @@ import com.droidspaces.app.ui.theme.MonoSmall
 import com.droidspaces.app.ui.util.LoadingContent
 import com.droidspaces.app.util.ContainerSystemdManager
 import com.droidspaces.app.util.ResourceLimits
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** A systemd property `inspectUnit` fetches, with its label. A [stacked] one is long and stands under it. */
 private enum class UnitProperty(val key: String, @param:StringRes val label: Int, val stacked: Boolean = false) {
@@ -155,6 +157,7 @@ internal fun UnitDetailContent(inspection: ContainerSystemdManager.UnitInspectio
                     .padding(start = screenGutter(), end = screenGutter(), bottom = 12.dp)
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.largeIncreased)
+                    .cardBorder()
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     // systemctl draws in columns, so its lines never wrap
                     .horizontalScroll(rememberCodeScrollState())
@@ -179,6 +182,7 @@ internal fun UnitDetailContent(inspection: ContainerSystemdManager.UnitInspectio
                     modifier = Modifier
                         .padding(horizontal = screenGutter())
                         .fillMaxWidth()
+                        .cardBorderPart(first, last)
                         .background(
                             MaterialTheme.colorScheme.surfaceContainer,
                             outer.copy(
