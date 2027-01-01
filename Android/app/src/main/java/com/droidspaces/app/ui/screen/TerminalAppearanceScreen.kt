@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AlignHorizontalLeft
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FontDownload
-import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +49,6 @@ import com.droidspaces.app.ui.component.DsTopBar
 import com.droidspaces.app.ui.component.GroupHeader
 import com.droidspaces.app.ui.component.GroupRow
 import com.droidspaces.app.ui.component.NavRow
-import com.droidspaces.app.ui.component.RowIcon
 import com.droidspaces.app.ui.component.SettingsGroup
 import com.droidspaces.app.ui.component.SwitchItem
 import com.droidspaces.app.ui.component.TerminalFontDialog
@@ -200,7 +198,6 @@ private fun FontSizeRow(prefsManager: PreferencesManager, fontFamily: FontFamily
     Column(Modifier.groupRow()) {
         GroupRow(
             title = title,
-            leading = { RowIcon(Icons.Outlined.FormatSize) },
             supporting = context.getString(R.string.terminal_font_size_description)
         )
         // On the line of the title above it, which starts after the 40 of the icon

@@ -33,6 +33,7 @@ fun DsTonalButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 44.dp),
         enabled = enabled,
+        shape = MaterialTheme.shapes.large,
         colors = if (neutral) {
             ButtonDefaults.filledTonalButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,

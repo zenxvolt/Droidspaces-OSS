@@ -1,26 +1,27 @@
 package com.droidspaces.app.ui.component
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** Material's connected button group, for picking one of a few short words. Nothing morphs under the finger. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** One of a few short words, on a track of its own with the picked one lifted out of it. */
 @Composable
 fun <T> ConnectedButtons(
     options: List<T>,
@@ -30,27 +31,35 @@ fun <T> ConnectedButtons(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        options.forEachIndexed { i, option ->
-            val shapes = when (i) {
-                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            }
-            ToggleButton(
-                checked = option == selected,
-                onCheckedChange = { onSelect(option) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
-                shapes = shapes.copy(pressedShape = shapes.shape),
-                colors = ToggleButtonDefaults.toggleButtonColors(
-                    containerColor = colors.secondaryContainer,
-                    contentColor = colors.onSecondaryContainer,
-                    checkedContainerColor = colors.primary,
-                    checkedContentColor = colors.onPrimary
-                ),
-                contentPadding = PaddingValues(horizontal = 4.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(colors.surfaceContainerHighest, RoundedCornerShape(14.dp))
+            .padding(4.dp)
+            .selectableGroup()
+    ) {
+        options.forEach { option ->
+            val on = option == selected
+            val fill by animateColorAsState(
+                if (on) colors.onSurface else colors.onSurface.copy(alpha = 0f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "segment"
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(11.dp))
+                    .drawBehind { drawRect(fill) }
+                    .selectable(selected = on, role = Role.RadioButton) { onSelect(option) }
+                    .heightIn(min = 40.dp)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(label(option), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                Text(
+                    label(option),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) colors.surfaceContainer else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }

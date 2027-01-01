@@ -934,4 +934,9 @@
     <string name="upstream_max">Up to %1$d interfaces. Untick one to add another.</string>
     <string name="bind_path_separator">Paths cannot contain , or :</string>
     <string name="keep_editing">Keep editing</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="color_theme">Color theme</string>
 </resources>

@@ -383,6 +383,14 @@ components:
     typography: "{typography.mono-small}"
 ---
 
+> **This fork looks different.** Where the two disagree, the code is right and the tokens above are
+> upstream's. Surfaces and text are neutral greys in every theme (`ColorScheme.neutral` in Theme.kt),
+> and the palette or the wallpaper only colours what is active or asks to be tapped. A group is one
+> 20dp card with a hairline between its rows. Settings have no icons, and a short value stands at the
+> end of its row. Tabs, Settings and a container's page have a large title that moves up into the bar.
+> A distro's icon has the distro's own colour while it runs. Buttons have 16dp corners, a menu is one
+> plain card, and the picked tab has no pill.
+
 # DESIGN.md
 
 The visual language of the Droidspaces Android app. Screen, component and theme code under

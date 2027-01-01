@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,7 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.droidspaces.app.R
 import com.droidspaces.app.ui.theme.MonoMedium
@@ -65,18 +69,27 @@ import com.droidspaces.app.ui.theme.MonoSmall
 import com.droidspaces.app.ui.util.LoadingIndicator
 import com.droidspaces.app.ui.util.LoadingSize
 
-/** The gap between two rows of a group, through which the screen shows. It is the app's only divider. */
-val GroupGap = 2.dp
+/** The gap between two rows of a group, in which a [RowGroup] draws its hairline. */
+val GroupGap = 1.dp
 
 /**
- * A stack of rows, clipped to the group's outer corners. Every row draws its own background with
+ * A stack of rows on one card, clipped to its corners, with a hairline between them that starts
+ * where the text does. Every row draws its own background with
  * [groupRow], so rows can come and go and none has to know where it stands. For a group in a
  * dialog or a sheet; on a page use [SettingsGroup], which adds the page's margins.
  */
 @Composable
 fun RowGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val card = MaterialTheme.colorScheme.surfaceContainer
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val inset = rowInset()
     Column(
-        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.largeIncreased),
+        // The rows cover all of it but the gaps between them
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.largeIncreased).drawBehind {
+            drawRect(line)
+            val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - inset.toPx()
+            drawRect(card, Offset(start, 0f), Size(inset.toPx(), size.height))
+        },
         verticalArrangement = Arrangement.spacedBy(GroupGap),
         content = content
     )
@@ -91,12 +104,12 @@ fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScop
 /** The surface of one row or block. What makes it tappable goes after it, so the ripple stays inside. */
 @Composable
 fun Modifier.groupRow(): Modifier =
-    clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainer)
+    clip(RectangleShape).background(MaterialTheme.colorScheme.surfaceContainer)
 
 /** The same for a group in a LazyColumn, which has no column to clip: the row takes its corners from its place. */
 @Composable
 fun Modifier.groupRow(index: Int, count: Int): Modifier {
-    val inner = MaterialTheme.shapes.extraSmall.topStart
+    val inner = CornerSize(0.dp)
     val outer = MaterialTheme.shapes.largeIncreased.topStart
     val top: CornerSize = if (index == 0) outer else inner
     val bottom: CornerSize = if (index == count - 1) outer else inner
@@ -108,8 +121,8 @@ fun Modifier.groupRow(index: Int, count: Int): Modifier {
 fun GroupHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.fillMaxWidth().padding(horizontal = screenGutter() + rowInset(), vertical = 8.dp).semantics { heading() }
     )
 }
@@ -129,11 +142,11 @@ fun GroupIntro(text: AnnotatedString, modifier: Modifier = Modifier) {
     )
 }
 
-/** The icon of a setting or a fact: 24dp in a 40dp tinted circle. */
+/** The icon of a thing to pick or to read about: 24dp on a 40dp tile. Settings have none. */
 @Composable
 fun RowIcon(icon: Painter) {
     Box(
-        Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+        Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.medium),
         contentAlignment = Alignment.Center
     ) {
         // The title is read out already, so the icon stays silent
@@ -202,8 +215,9 @@ fun GroupRow(
     supporting: String? = null,
     error: String? = null,
     enabled: Boolean = true,
-    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     supportingStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     supportingModifier: Modifier = Modifier,
     live: Boolean? = null,
     old: Boolean = false,
@@ -224,12 +238,12 @@ fun GroupRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = titleStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (line != null && live != null) {
-                LiveText(line, live, supportingStyle, supportingModifier.easeHeight(), MaterialTheme.colorScheme.onSurfaceVariant, old = old)
+                LiveText(line, live, supportingStyle, supportingModifier.easeHeight(), supportingColor, old = old)
             } else if (line != null) {
                 Text(
                     line,
                     style = if (error != null) MaterialTheme.typography.bodyMedium else supportingStyle,
-                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (error != null) MaterialTheme.colorScheme.error else supportingColor,
                     modifier = supportingModifier
                 )
             }
@@ -241,9 +255,9 @@ fun GroupRow(
 /**
  * A row that leads somewhere. Under the title stands the setting's current [value], or a [summary]
  * of what it does, or the [error] that keeps the page behind it from being saved. The chevron means
- * something opens in the app; [external] shows that it leaves the app. [tinted] is false for an
- * action under a container's own icon, which then stays the only coloured one. [live] and [old] are
- * those of [GroupRow].
+ * something opens in the app; [external] shows that it leaves the app. A short [value] stands at the
+ * end. An [icon] only shows where [tinted] is false, for an action under a container's own icon:
+ * settings go without. [live] and [old] are those of [GroupRow].
  */
 @Composable
 fun NavRow(
@@ -261,22 +275,21 @@ fun NavRow(
     live: Boolean? = null,
     old: Boolean = false,
 ) {
+    val atEnd = value != null && live == null && !mono && fitsAtEnd(value)
     GroupRow(
         title = title,
         modifier = modifier.groupRow().clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        leading = icon?.let {
-            {
-                if (tinted) RowIcon(it)
-                else Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        leading = icon?.takeIf { !tinted }?.let {
+            { Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         },
-        supporting = value ?: summary,
+        supporting = if (atEnd) summary else value ?: summary,
         supportingStyle = if (mono && value != null) MonoSmall else MaterialTheme.typography.bodyMedium,
         error = error,
         enabled = enabled,
         live = live,
         old = old
     ) {
+        if (atEnd) EndValue(value.orEmpty())
         Icon(
             if (external) Icons.AutoMirrored.Outlined.OpenInNew else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
@@ -287,19 +300,28 @@ fun NavRow(
 
 /**
  * A row that only states something, so it has nothing at its end and no ripple. [mono] is for what a
- * machine wrote, [live] is that of [GroupRow].
+ * machine wrote, [live] is that of [GroupRow]. A short [summary] stands at the end.
  */
 @Composable
-fun FactRow(icon: ImageVector, title: String, summary: String, mono: Boolean = false, live: Boolean? = null) {
+fun FactRow(icon: ImageVector?, title: String, summary: String, mono: Boolean = false, live: Boolean? = null) {
+    val atEnd = icon == null && live == null && fitsAtEnd(summary)
     GroupRow(
         title = title,
         modifier = Modifier.groupRow().semantics(mergeDescendants = true) {},
-        leading = { RowIcon(icon) },
-        supporting = summary,
+        leading = icon?.let { { RowIcon(it) } },
+        supporting = summary.takeIf { !atEnd },
         supportingStyle = if (mono) MonoSmall else MaterialTheme.typography.bodyMedium,
-        live = live
+        live = live,
+        trailing = if (atEnd) { { EndValue(summary) } } else null
     )
 }
+
+/** Short enough to stand beside its title, also in a large font or on a narrow screen. */
+private fun fitsAtEnd(value: String): Boolean = value.length <= 16
+
+@Composable
+private fun EndValue(value: String) =
+    Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 
 /**
  * One option of a list to pick from; the whole row is the target. A [fontFamily] shows the title in
@@ -315,7 +337,7 @@ fun RadioRow(
     delete: Pair<String, () -> Unit>? = null,
     onClick: () -> Unit,
 ) {
-    val style = MaterialTheme.typography.titleMedium
+    val style = MaterialTheme.typography.bodyLarge
     GroupRow(
         title = title,
         modifier = Modifier

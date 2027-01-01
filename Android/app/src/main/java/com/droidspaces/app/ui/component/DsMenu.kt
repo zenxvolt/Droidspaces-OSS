@@ -57,9 +57,8 @@ private fun Modifier.cutWhereItGoesOn(heights: IntArray, most: Int) = layout { m
 class DsMenuItem(val label: String, val icon: Painter?, val selected: Boolean? = null, val onClick: () -> Unit)
 
 /**
- * The menu behind three dots, or the one that picks a value. [items] stand in one group, another
- * kind of action in a second one ([more]); what [destructive] deletes stands last, alone in its own,
- * and still asks before it does. Goes in a Box with the button that opens it.
+ * The menu behind three dots, or the one that picks a value: [items], then another kind of action
+ * ([more]), and last what [destructive] deletes, which still asks before it does. Goes in a Box with the button that opens it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -71,8 +70,9 @@ fun DsMenu(
     more: List<DsMenuItem> = emptyList(),
     labelStyle: TextStyle = MaterialTheme.typography.bodyLarge
 ) {
-    val groups = listOf(items, more, listOfNotNull(destructive)).filter { it.isNotEmpty() }
-    val shape = MaterialTheme.shapes.large
+    // One card, whatever the lines do: only the colour sets a delete apart
+    val groups = listOf(items + more + listOfNotNull(destructive))
+    val shape = MaterialTheme.shapes.largeIncreased
     DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
         // Measured again when the window changes, or when an open menu gets more items. A scroll cuts off
         // the shadows above and below it, so a menu that turns out to fit goes without one
@@ -109,7 +109,6 @@ fun DsMenu(
                                     onClick = onClick,
                                     modifier = measured,
                                     shape = MaterialTheme.shapes.medium,
-                                    leadingIcon = item.icon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(24.dp)) } },
                                     colors = MenuDefaults.itemColors(
                                         textColor = color ?: MaterialTheme.colorScheme.onSurface,
                                         leadingIconColor = color ?: MaterialTheme.colorScheme.onSurfaceVariant

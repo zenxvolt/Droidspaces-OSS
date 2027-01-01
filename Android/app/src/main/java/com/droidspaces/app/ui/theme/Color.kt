@@ -254,15 +254,15 @@ enum class ThemePalette(
     // Deep blue (#0277BD), with cyan and teal.
     OCEAN(
         displayName = "Ocean",
-        swatch = listOf(Color(0xFF4FB2FF), Color(0xFF4BB8D6), Color(0xFF43BDB4)),
+        swatch = listOf(Color(0xFF4FB2FF), Color(0xFF4BB8D6), Color(0xFFA9A4F4)),
         fixedLight = lightColorScheme(
             primary = Color(0xFF00639A), onPrimary = Color(0xFFFFFFFF),
             primaryContainer = Color(0xFFA2D1FF), onPrimaryContainer = Color(0xFF001D32),
             inversePrimary = Color(0xFF96CCFF),
             secondary = Color(0xFF3B6471), onSecondary = Color(0xFFFFFFFF),
             secondaryContainer = Color(0xFFBCE6F5), onSecondaryContainer = Color(0xFF001F27),
-            tertiary = Color(0xFF2D6863), onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = Color(0xFFADE8E1), onTertiaryContainer = Color(0xFF00201E),
+            tertiary = Color(0xFF5755A9), onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFE3DFFF), onTertiaryContainer = Color(0xFF130E5C),
             background = Color(0xFFF5FAFF), onBackground = Color(0xFF171C20),
             surface = Color(0xFFF5FAFF), onSurface = Color(0xFF171C20),
             surfaceVariant = Color(0xFFDAE4EC), onSurfaceVariant = Color(0xFF3E484F),
@@ -279,8 +279,8 @@ enum class ThemePalette(
             inversePrimary = Color(0xFF00639A),
             secondary = Color(0xFFA3CDDC), onSecondary = Color(0xFF033541),
             secondaryContainer = Color(0xFF224C58), onSecondaryContainer = Color(0xFFDBF5FF),
-            tertiary = Color(0xFF97D1CB), onTertiary = Color(0xFF003734),
-            tertiaryContainer = Color(0xFF155450), onTertiaryContainer = Color(0xFFC0FCF5),
+            tertiary = Color(0xFFC2C0FF), onTertiary = Color(0xFF282377),
+            tertiaryContainer = Color(0xFF3F3C8F), onTertiaryContainer = Color(0xFFE3DFFF),
             background = Color(0xFF0C141B), onBackground = Color(0xFFDBE4ED),
             surface = Color(0xFF0C141B), onSurface = Color(0xFFDBE4ED),
             surfaceVariant = Color(0xFF3C4852), onSurfaceVariant = Color(0xFFBBC8D4),
@@ -455,10 +455,34 @@ enum class ThemePalette(
             surfaceContainer = Color(0xFF271D20), surfaceContainerHigh = Color(0xFF32272B),
             surfaceContainerHighest = Color(0xFF3E3136),
         ),
+    ),
+    // No colour at all, for who wants the greys alone.
+    MONO(
+        displayName = "Mono",
+        swatch = listOf(Color(0xFF9A9CA0), Color(0xFF7C7E82), Color(0xFFB6B8BC)),
+        fixedLight = lightColorScheme(
+            primary = Color(0xFF1E1F21), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFE0E1E3), onPrimaryContainer = Color(0xFF1A1A1A),
+            inversePrimary = Color(0xFFEDEDED),
+            secondary = Color(0xFF6C6E72), onSecondary = Color(0xFFFFFFFF),
+            tertiary = Color(0xFF8A8C90), onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFE6E7E9), onTertiaryContainer = Color(0xFF1A1A1A),
+        ),
+        fixedDark = darkColorScheme(
+            primary = Color(0xFFEDEDED), onPrimary = Color(0xFF161616),
+            primaryContainer = Color(0xFF43464B), onPrimaryContainer = Color(0xFFEDEDED),
+            inversePrimary = Color(0xFF1E1F21),
+            secondary = Color(0xFF8C8E93), onSecondary = Color(0xFF161616),
+            tertiary = Color(0xFFB4B6BA), onTertiary = Color(0xFF161616),
+            tertiaryContainer = Color(0xFF393C41), onTertiaryContainer = Color(0xFFEDEDED),
+        ),
     );
 
     companion object {
+        /** In the order of the picker: the default first. */
+        val choices = listOf(OCEAN) + (entries - OCEAN)
+
         fun fromName(name: String): ThemePalette =
-            entries.find { it.name == name } ?: BROCCOLI
+            entries.find { it.name == name } ?: OCEAN
     }
 }

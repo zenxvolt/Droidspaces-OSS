@@ -227,7 +227,8 @@ private fun BootOrderRow(
     ) {
         DistroIcon(
             IconUtils.getDistroIcon(osInfo?.prettyName ?: osInfo?.name),
-            if (container.isRunning) DistroIconState.Running else DistroIconState.Stopped
+            if (container.isRunning) DistroIconState.Running else DistroIconState.Stopped,
+            brand = IconUtils.getDistroColor(osInfo?.prettyName ?: osInfo?.name)
         )
         Row(Modifier.weight(1f).padding(horizontal = rowInset()).semantics(mergeDescendants = true) {}) {
             Text(

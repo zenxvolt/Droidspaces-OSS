@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,13 +84,12 @@ import com.droidspaces.app.ui.component.DsSnackbarHost
 import com.droidspaces.app.ui.component.EmptyState
 import com.droidspaces.app.ui.component.ErrorState
 import com.droidspaces.app.ui.component.ExportContainerDialog
-import com.droidspaces.app.ui.component.rememberOperationNotificationGate
 import com.droidspaces.app.ui.component.KernelUnsupportedState
 import com.droidspaces.app.ui.component.LogSheet
 import com.droidspaces.app.ui.component.NoLeavingLine
 import com.droidspaces.app.ui.component.RootUnavailableState
 import com.droidspaces.app.ui.component.RootfsRepoSheet
-import com.droidspaces.app.ui.component.rememberContainerFactIcons
+import com.droidspaces.app.ui.component.rememberOperationNotificationGate
 import com.droidspaces.app.ui.theme.DsIcons
 import com.droidspaces.app.ui.util.AnimatedListEntry
 import com.droidspaces.app.ui.util.LoadingContent
@@ -170,7 +170,6 @@ fun ContainersScreen(
         opsViewModel.run(container, action, containerViewModel::reload)
 
     // One object for as long as the screen lives, so that a new list alone draws no card again
-    val factIcons = rememberContainerFactIcons()
     val cardActions = remember(onNavigateToContainerDetails, onNavigateToEditContainer) {
         ContainerCardActions(
             onRun = { container, action -> run(container, action) },
@@ -212,7 +211,7 @@ fun ContainersScreen(
                         val container = entry.item
                         // Only the card an action is about draws again when it begins and ends
                         val last by remember(container.name) { derivedStateOf { opsViewModel.actions[container.name] } }
-                        AnimatedListEntry(entry) { ContainerCard(container, containerViewModel.isFirstLoad, last, cardActions, factIcons) }
+                        AnimatedListEntry(entry) { ContainerCard(container, containerViewModel.isFirstLoad, last, cardActions) }
                     }
                 }
             }
@@ -331,6 +330,8 @@ private fun BoxScope.AddButton(isVisible: Boolean, bottomBarInset: Dp, onReposit
     val description = stringResource(R.string.add_container)
     val state = stringResource(if (expanded) R.string.fab_menu_expanded else R.string.fab_menu_collapsed)
     val close = stringResource(R.string.close_menu)
+    val accent = MaterialTheme.colorScheme.primary
+    val onAccent = MaterialTheme.colorScheme.onPrimary
     FloatingActionButtonMenu(
         // It brings 16dp of its own on every side
         modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = bottomBarInset),
@@ -343,10 +344,12 @@ private fun BoxScope.AddButton(isVisible: Boolean, bottomBarInset: Dp, onReposit
                     stateDescription = state
                 },
                 checked = expanded,
-                onCheckedChange = { expanded = it }
+                onCheckedChange = { expanded = it },
+                containerColor = ToggleFloatingActionButtonDefaults.containerColor(accent, accent),
+                containerCornerRadius = ToggleFloatingActionButtonDefaults.containerCornerRadius(28.dp, 28.dp)
             ) {
                 val icon by remember { derivedStateOf { if (checkedProgress > 0.5f) Icons.Outlined.Close else Icons.Outlined.Add } }
-                Icon(rememberVectorPainter(icon), contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }))
+                Icon(rememberVectorPainter(icon), contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }, ToggleFloatingActionButtonDefaults.iconColor(onAccent, onAccent)))
             }
         }
     ) {

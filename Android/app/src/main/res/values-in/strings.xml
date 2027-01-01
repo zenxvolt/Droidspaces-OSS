@@ -837,4 +837,9 @@
     <string name="upstream_max">Maksimal %1$d antarmuka. Hapus centang salah satunya untuk menambahkan antarmuka lain.</string>
     <string name="bind_path_separator">Jalur tidak boleh berisi , atau :</string>
     <string name="keep_editing">Lanjutkan mengedit</string>
+    <string name="theme">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_dark">Gelap</string>
+    <string name="color_theme">Tema warna</string>
 </resources>

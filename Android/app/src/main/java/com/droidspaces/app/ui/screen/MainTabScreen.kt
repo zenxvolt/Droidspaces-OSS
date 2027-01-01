@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,7 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,9 +61,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +80,6 @@ import com.droidspaces.app.ui.component.AppUpdateCard
 import com.droidspaces.app.ui.component.DroidspacesStatus
 import com.droidspaces.app.ui.component.DroidspacesStatusCard
 import com.droidspaces.app.ui.component.DsTopBar
-import com.droidspaces.app.ui.component.GroupGap
 import com.droidspaces.app.ui.component.NavRow
 import com.droidspaces.app.ui.component.PullToRefreshWrapper
 import com.droidspaces.app.ui.component.SettingsGroup
@@ -82,6 +87,7 @@ import com.droidspaces.app.ui.component.SystemInfoCard
 import com.droidspaces.app.ui.component.groupRow
 import com.droidspaces.app.ui.component.isShortHeight
 import com.droidspaces.app.ui.component.rowInset
+import com.droidspaces.app.ui.component.screenGutter
 import com.droidspaces.app.ui.theme.DsIcons
 import com.droidspaces.app.ui.viewmodel.AppStateViewModel
 import com.droidspaces.app.ui.viewmodel.BackendUpdate
@@ -113,6 +119,7 @@ enum class TabItem(val titleResId: Int, val icon: ImageVector, val selectedIcon:
  * 2. Pull-to-refresh
  * 3. Post-installation (when returning from installation flow)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainTabScreen(
     appStateViewModel: AppStateViewModel,
@@ -313,12 +320,18 @@ fun MainTabScreen(
         }
     }
 
+    // Not exitUntilCollapsed: with that one a pull at the top of a list would refresh it before the
+    // title is back
+    val bar = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    LaunchedEffect(selectedTab) { bar.state.heightOffset = 0f }
     Scaffold(
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         containerColor = Color.Transparent,
         topBar = {
             DsTopBar(
                 // Home carries the name of the app
                 title = context.getString(if (selectedTab == TabItem.Home) R.string.app_name else selectedTab.titleResId),
+                scroll = bar,
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = context.getString(R.string.settings))
@@ -479,11 +492,15 @@ private fun HomeTabContent(
                 }
             }
             if (showCounts) item {
-                SettingsGroup {
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
-                        CountTile(containerCount, context.getString(R.string.containers), onNavigateToContainers, Modifier.weight(1f))
-                        CountTile(runningCount, context.getString(R.string.running), onNavigateToControlPanel, Modifier.weight(1f))
-                    }
+                Row(
+                    Modifier.padding(horizontal = screenGutter()).padding(bottom = 12.dp).height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CountTile(containerCount, context.getString(R.string.containers), onNavigateToContainers, Modifier.weight(1f))
+                    CountTile(
+                        runningCount, context.getString(R.string.running), onNavigateToControlPanel, Modifier.weight(1f),
+                        color = if (runningCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
             item { SystemInfoCard(refreshTrigger = refreshTrigger) }
@@ -504,9 +521,9 @@ private fun HomeTabContent(
 
 /** One of the two counts on Home, leading to the tab it counts. */
 @Composable
-private fun CountTile(count: Int, label: String, onClick: () -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxHeight().groupRow().clickable(role = Role.Button, onClick = onClick).padding(rowInset(), 16.dp)) {
-        Text(count.toString(), style = MaterialTheme.typography.headlineLarge)
+private fun CountTile(count: Int, label: String, onClick: () -> Unit, modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Column(modifier.fillMaxHeight().clip(MaterialTheme.shapes.largeIncreased).groupRow().clickable(role = Role.Button, onClick = onClick).padding(rowInset(), 16.dp)) {
+        Text(count.toString(), style = MaterialTheme.typography.headlineMedium, color = color)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -519,7 +536,10 @@ private fun MainBottomBar(selectedTab: TabItem, onTabSelected: (TabItem) -> Unit
     val label: @Composable (TabItem) -> Unit = {
         Text(LocalContext.current.getString(it.titleResId), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    val selectedText = MaterialTheme.colorScheme.onSurface
+    // No pill: the tab that is open has the theme's colour
+    val accent = MaterialTheme.colorScheme.primary
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val fill = MaterialTheme.colorScheme.surfaceContainer
     if (isShortHeight()) {
         ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
             TabItem.entries.forEach { tab ->
@@ -528,19 +548,29 @@ private fun MainBottomBar(selectedTab: TabItem, onTabSelected: (TabItem) -> Unit
                     onClick = { onTabSelected(tab) },
                     icon = { icon(tab) },
                     label = { label(tab) },
-                    colors = ShortNavigationBarItemDefaults.colors(selectedTextColor = selectedText)
+                    colors = ShortNavigationBarItemDefaults.colors(
+                        selectedIconColor = accent, selectedTextColor = accent, selectedIndicatorColor = Color.Transparent
+                    )
                 )
             }
         }
     } else {
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        NavigationBar(
+            Modifier.drawBehind {
+                drawRect(fill)
+                drawRect(line, size = Size(size.width, 1.dp.toPx()))
+            },
+            containerColor = Color.Transparent
+        ) {
             TabItem.entries.forEach { tab ->
                 NavigationBarItem(
                     selected = tab == selectedTab,
                     onClick = { onTabSelected(tab) },
                     icon = { icon(tab) },
                     label = { label(tab) },
-                    colors = NavigationBarItemDefaults.colors(selectedTextColor = selectedText)
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = accent, selectedTextColor = accent, indicatorColor = Color.Transparent
+                    )
                 )
             }
         }

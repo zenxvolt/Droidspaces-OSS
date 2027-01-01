@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,7 +69,6 @@ fun LoginUserRow(
                     onOpen()
                 } else Modifier
             ),
-            leading = { RowIcon(Icons.Outlined.Person) },
             supporting = if (users == null) stringResource(R.string.checking) else selected,
             supportingStyle = if (users == null) MaterialTheme.typography.bodyMedium else MonoSmall,
             live = users != null,

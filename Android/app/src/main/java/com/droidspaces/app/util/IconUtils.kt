@@ -1,6 +1,7 @@
 package com.droidspaces.app.util
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
@@ -42,6 +43,32 @@ object IconUtils {
             else -> null
         }
     }
+
+    /** The colour people know a distro by, for its tile. Null for one that has none of its own. */
+    fun getDistroColor(name: String?): Color? = when (getDistroIconRes(name)) {
+        R.drawable.ic_ubuntu -> 0xFFE95420
+        R.drawable.ic_debian, R.drawable.ic_devuan -> 0xFFD70A53
+        R.drawable.ic_alpine -> 0xFF1E8CB8
+        R.drawable.ic_arch, R.drawable.ic_artix -> 0xFF1793D1
+        R.drawable.ic_fedora -> 0xFF3C6EB4
+        R.drawable.ic_nixos -> 0xFF5277C3
+        R.drawable.ic_openwrt -> 0xFF00A0BE
+        R.drawable.ic_gentoo -> 0xFF8A7FD0
+        R.drawable.ic_kali -> 0xFF367BF0
+        R.drawable.ic_suse -> 0xFF73BA25
+        R.drawable.ic_centos -> 0xFF9A4FA0
+        R.drawable.ic_rocky -> 0xFF10B981
+        R.drawable.ic_almalinux -> 0xFFE0A100
+        R.drawable.ic_redhat -> 0xFFEE0000
+        R.drawable.ic_void -> 0xFF478061
+        R.drawable.ic_manjaro -> 0xFF35BFA4
+        R.drawable.ic_steamos -> 0xFF4A7FD6
+        R.drawable.ic_raspberry -> 0xFFC51A4A
+        R.drawable.ic_freebsd -> 0xFFD0342C
+        R.drawable.ic_mint -> 0xFF69B53F
+        R.drawable.ic_azure -> 0xFF0078D4
+        else -> null
+    }?.let { Color(it) }
 
     // Names a distro goes by in a file name
     private val distros = listOf(

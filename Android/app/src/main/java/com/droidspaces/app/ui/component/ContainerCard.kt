@@ -10,11 +10,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,16 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.outlined.AccountTree
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,19 +46,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.droidspaces.app.R
-import com.droidspaces.app.ui.theme.DsIcons
 import com.droidspaces.app.ui.viewmodel.ActionState
 import com.droidspaces.app.ui.viewmodel.ContainerAction
 import com.droidspaces.app.util.AnimationUtils
@@ -99,19 +84,24 @@ data class ContainerCardActions(
  */
 @Composable
 fun ContainerCard(
-    container: ContainerInfo, checking: Boolean, last: ActionState?, actions: ContainerCardActions, icons: ContainerFactIcons, modifier: Modifier = Modifier
+    container: ContainerInfo, checking: Boolean, last: ActionState?, actions: ContainerCardActions, modifier: Modifier = Modifier
 ) {
     val busy = last?.busy == true
     val running = if (busy) last!!.wasRunning else container.isRunning
     SettingsGroup(modifier) {
-        Info(container, running, checking, busy, last, actions, icons)
-        Buttons(running, busy || checking) { actions.onRun(container, it) }
+        // One row, so no hairline stands between what it is and what can be done with it
+        Column(Modifier.groupRow()) {
+            Column(if (running) Modifier.clickable { actions.onOpen(container) } else Modifier.semantics(mergeDescendants = true) {}) {
+                Info(container, running, checking, busy, last, actions)
+            }
+            Buttons(running, busy || checking) { actions.onRun(container, it) }
+        }
     }
 }
 
 @Composable
 private fun Info(
-    container: ContainerInfo, running: Boolean, checking: Boolean, busy: Boolean, last: ActionState?, actions: ContainerCardActions, icons: ContainerFactIcons
+    container: ContainerInfo, running: Boolean, checking: Boolean, busy: Boolean, last: ActionState?, actions: ContainerCardActions
 ) {
     val context = LocalContext.current
     // A failed start says nothing any more once the container runs, however it got there
@@ -132,64 +122,57 @@ private fun Info(
     val distro = remember(container.name, iconVersion) {
         ContainerOSInfoManager.getCachedOSInfo(container.name, context)?.let { it.prettyName ?: it.name }
     }
-    val options = remember(container, context) { enabledOptions(context, container) }
-    val compact = isCompactWidth()
-    val logButton = @Composable {
-        LogButton(container.name, busy, unread = last?.unread == true, onClick = { actions.onShowLog(container) })
-    }
+    val facts = remember(container, context) { facts(context, container) }
+    val unread = last?.unread == true
 
-    Column(
-        Modifier
-            .groupRow()
-            .then(if (running) Modifier.clickable { actions.onOpen(container) } else Modifier.semantics(mergeDescendants = true) {})
+    GroupRow(
+        title = container.name,
+        titleStyle = MaterialTheme.typography.titleMedium,
+        leading = {
+            DistroIcon(
+                IconUtils.getDistroIcon(distro),
+                when {
+                    busy -> DistroIconState.Changing
+                    running -> DistroIconState.Running
+                    failed -> DistroIconState.Failed
+                    else -> DistroIconState.Stopped
+                },
+                brand = IconUtils.getDistroColor(distro)
+            )
+        },
+        supporting = stringResource(word),
+        supportingColor = when {
+            failed -> MaterialTheme.colorScheme.error
+            running || busy -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        supportingModifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        live = !checking || busy || failed,
+        // An icon button has 12dp of its own around the glyph, which stands on the row's inset
+        endPadding = iconButtonInset()
     ) {
-        GroupRow(
-            title = container.name,
-            leading = {
-                DistroIcon(
-                    IconUtils.getDistroIcon(distro),
-                    when {
-                        busy -> DistroIconState.Changing
-                        running -> DistroIconState.Running
-                        failed -> DistroIconState.Failed
-                        else -> DistroIconState.Stopped
-                    }
-                )
-            },
-            supporting = stringResource(word),
-            supportingModifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            live = !checking || busy || failed,
-            // An icon button has 12dp of its own around the glyph, which stands on the row's inset
-            endPadding = iconButtonInset()
-        ) {
-            if (!compact) logButton()
-            MoreButton(container, enabled = !busy, actions)
+        // In the menu the rest of the time: a hidden button can neither blink nor say that something failed
+        AnimatedVisibility(busy || unread) {
+            LogButton(container.name, busy, unread, onClick = { actions.onShowLog(container) })
         }
-        // Up by 4, so that the facts stand 8 under the name and its state
-        Row(
-            Modifier
-                .offset(y = (-4).dp)
-                .padding(start = rowInset(), end = if (compact) rowInset() - 12.dp else rowInset(), bottom = if (compact || options != null) 4.dp else 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Facts(container, icons, Modifier.weight(1f))
-            // Not in the menu: a hidden button cannot blink
-            if (compact) logButton()
-        }
-        if (options != null) Text(
-            options,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.offset(y = (-4).dp).padding(start = rowInset(), end = rowInset(), bottom = 8.dp)
-        )
+        MoreButton(container, enabled = !busy, actions)
     }
+    Text(
+        facts,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        // Up by 4, so that it stands 8 under the name and its state
+        modifier = Modifier.offset(y = (-4).dp).padding(horizontal = rowInset())
+    )
 }
 
 /**
- * What is switched on in [container], or null when nothing is. Two are said elsewhere: IPv6 stands
- * with the network in [Facts], and hardware access includes the GPU.
+ * What is switched on in [container]. Two are said elsewhere: IPv6 stands with the network in
+ * [facts], and hardware access includes the GPU.
  */
-private fun enabledOptions(context: Context, container: ContainerInfo): String? = listOfNotNull(
+private fun enabledOptions(context: Context, container: ContainerInfo): List<String> = listOfNotNull(
     R.string.unprivileged_option.takeIf { container.unprivileged },
     R.string.android_storage.takeIf { container.enableAndroidStorage },
     R.string.hw_access_option.takeIf { container.enableHwAccess },
@@ -203,56 +186,33 @@ private fun enabledOptions(context: Context, container: ContainerInfo): String? 
     R.string.privileged_option.takeIf { container.privileged.isNotEmpty() },
     R.string.custom_init.takeIf { container.customInit.isNotEmpty() },
     R.string.run_at_boot.takeIf { container.runAtBoot },
-).takeIf { it.isNotEmpty() }?.joinToString { context.getString(it) }
+).map { context.getString(it) }
 
 /**
  * Network, disk, memory, processes, CPU and cores, in the config form's order and without what is
- * not set. Each value stands by its icon, which is why no two of them may look alike.
+ * not set, then the options. In one line of text, so a number says what it is of unless its unit does.
  */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Facts(container: ContainerInfo, icons: ContainerFactIcons, modifier: Modifier) {
-    val context = LocalContext.current
-    FlowRow(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        val network = when (container.netMode) {
-            "nat" -> R.string.network_mode_nat_short
-            "none" -> R.string.network_mode_none_short
-            "gateway" -> R.string.network_mode_gateway_short
-            "macvlan" -> R.string.network_mode_macvlan_short
-            else -> R.string.network_mode_host_short
-        }
-        val ipv6 = if (container.disableIPv6) ", " + stringResource(R.string.ipv6_off) else ""
-        IconFact(icons.network, stringResource(network) + ipv6, stringResource(R.string.network_mode))
-        if (container.useSparseImage) container.sparseImageSizeGB?.let {
-            IconFact(icons.disk, ResourceLimits.usageLabel(context, it * 1048576L, null), stringResource(R.string.sparse_image_section))
-        }
-        if (container.memoryLimit > 0) {
-            IconFact(icons.memory, ResourceLimits.usageLabel(context, container.memoryLimit / 1024, null), stringResource(R.string.limit_memory))
-        }
-        if (container.pidsLimit > 0) IconFact(icons.processes, "${container.pidsLimit}", stringResource(R.string.limit_pids))
-        if (container.cpuQuota > 0) IconFact(icons.cpu, ResourceLimits.cpuShare(container.cpuQuota), stringResource(R.string.limit_cpu))
-        ResourceLimits.coresShort(container.cpusetCpus)?.let { IconFact(icons.cores, it, stringResource(R.string.limit_pin)) }
-    }
-}
-
-/** The icons of [Facts]. Built once for the list, so a card that scrolls in has none to build. */
-@Immutable
-class ContainerFactIcons(val network: Painter, val disk: Painter, val memory: Painter, val processes: Painter, val cpu: Painter, val cores: Painter)
-
-@Composable
-fun rememberContainerFactIcons(): ContainerFactIcons {
-    val network = rememberVectorPainter(Icons.Outlined.Public)
-    val disk = painterResource(R.drawable.ic_disk)
-    val memory = rememberVectorPainter(DsIcons.MemoryAlt)
-    val processes = rememberVectorPainter(Icons.Outlined.AccountTree)
-    val cpu = rememberVectorPainter(Icons.Outlined.Speed)
-    val cores = rememberVectorPainter(Icons.Outlined.Memory)
-    return remember { ContainerFactIcons(network, disk, memory, processes, cpu, cores) }
-}
+private fun facts(context: Context, container: ContainerInfo): String = buildList {
+    add(
+        context.getString(
+            when (container.netMode) {
+                "nat" -> R.string.network_mode_nat_short
+                "none" -> R.string.network_mode_none_short
+                "gateway" -> R.string.network_mode_gateway_short
+                "macvlan" -> R.string.network_mode_macvlan_short
+                else -> R.string.network_mode_host_short
+            }
+        )
+    )
+    if (container.disableIPv6) add(context.getString(R.string.ipv6_off))
+    fun fact(label: Int, value: String) = add("${context.getString(label)} $value")
+    if (container.useSparseImage) container.sparseImageSizeGB?.let { fact(R.string.disk, ResourceLimits.usageLabel(context, it * 1048576L, null)) }
+    if (container.memoryLimit > 0) fact(R.string.property_memory, ResourceLimits.usageLabel(context, container.memoryLimit / 1024, null))
+    if (container.pidsLimit > 0) add("${context.getString(R.string.limit_pids)}: ${container.pidsLimit}")
+    if (container.cpuQuota > 0) fact(R.string.cpu_label, ResourceLimits.cpuShare(container.cpuQuota))
+    ResourceLimits.coresShort(container.cpusetCpus)?.let { add("${context.getString(R.string.limit_pin)}: $it") }
+    addAll(enabledOptions(context, container))
+}.joinToString(" · ")
 
 /** Blinks while there is something to watch, and stays lit in the error colours until a failure has been read. */
 @Composable
@@ -306,14 +266,14 @@ private fun MoreButton(container: ContainerInfo, enabled: Boolean, actions: Cont
             expanded = open == true && enabled,
             onDismiss = { open = false },
             items = listOf(
-                DsMenuItem(stringResource(R.string.edit_configuration), rememberVectorPainter(Icons.Outlined.Edit)) { actions.onEdit(container) },
+                DsMenuItem(stringResource(R.string.view_logs), null) { actions.onShowLog(container) },
+                DsMenuItem(stringResource(R.string.edit_configuration), null) { actions.onEdit(container) },
                 DsMenuItem(
-                    stringResource(if (container.useSparseImage) R.string.resize_dialog_title else R.string.migrate_dialog_title),
-                    painterResource(R.drawable.ic_disk)
+                    stringResource(if (container.useSparseImage) R.string.resize_dialog_title else R.string.migrate_dialog_title), null
                 ) { actions.onChangeImage(container) },
-                DsMenuItem(stringResource(R.string.export_as_tarball), rememberVectorPainter(Icons.Outlined.FileDownload)) { actions.onExport(container) }
+                DsMenuItem(stringResource(R.string.export_as_tarball), null) { actions.onExport(container) }
             ),
-            destructive = DsMenuItem(stringResource(R.string.uninstall_container_menu), rememberVectorPainter(Icons.Outlined.Delete)) {
+            destructive = DsMenuItem(stringResource(R.string.uninstall_container_menu), null) {
                 actions.onUninstall(container)
             }
         )
@@ -332,22 +292,21 @@ private fun Buttons(running: Boolean, busy: Boolean, onRun: (ContainerAction) ->
     val split by animateFloatAsState(if (running) 1f else 0f, motion.defaultSpatialSpec(), label = "split")
     Row(
         Modifier
-            .groupRow()
             .fillMaxWidth()
-            .padding(horizontal = rowInset(), vertical = 12.dp)
+            .padding(start = rowInset(), end = rowInset(), top = 8.dp, bottom = 14.dp)
             .graphicsLayer { alpha = dim.value }
     ) {
         if (split > 0f) { // weight() throws on 0, and a closed button must not be there to tap
             ActionButton(
                 onClick = { onRun(ContainerAction.RESTART) },
                 enabled = running && !busy,
-                container = MaterialTheme.colorScheme.secondaryContainer,
-                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                content = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .weight(split)
                     .graphicsLayer { alpha = (split * 2 - 1).coerceIn(0f, 1f) }
             ) {
-                ActionLabel(stringResource(R.string.restart), Icons.Outlined.RestartAlt)
+                ActionLabel(stringResource(R.string.restart))
             }
             Spacer(Modifier.width(8.dp * split.coerceAtMost(1f)))
         }
@@ -360,8 +319,8 @@ private fun Buttons(running: Boolean, busy: Boolean, onRun: (ContainerAction) ->
             modifier = Modifier.weight(1f)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                ActionLabel(stringResource(R.string.start), Icons.Outlined.PlayArrow, shown = 1f - split, silent = running)
-                ActionLabel(stringResource(R.string.stop), Icons.Outlined.Stop, shown = split, silent = !running)
+                ActionLabel(stringResource(R.string.start), shown = 1f - split, silent = running)
+                ActionLabel(stringResource(R.string.stop), shown = split, silent = !running)
             }
         }
     }
@@ -381,6 +340,7 @@ private fun ActionButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 44.dp),
         enabled = enabled,
+        shape = MaterialTheme.shapes.large,
         colors = ButtonDefaults.buttonColors(container, content, container, content),
         contentPadding = PaddingValues(8.dp)
     ) { label() }
@@ -388,18 +348,14 @@ private fun ActionButton(
 
 /** [silent] is the label on its way out, which TalkBack must not read. */
 @Composable
-private fun ActionLabel(label: String, icon: ImageVector, shown: Float = 1f, silent: Boolean = false) {
-    Row(
-        modifier = Modifier
+private fun ActionLabel(label: String, shown: Float = 1f, silent: Boolean = false) {
+    // Never wraps or ellipsizes while the button moves, which clips it
+    Text(
+        label,
+        Modifier
             .graphicsLayer { alpha = shown.coerceIn(0f, 1f) }
             .then(if (silent) Modifier.clearAndSetSemantics {} else Modifier),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (!isCompactWidth()) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        // Never wraps or ellipsizes while the button moves, which clips it
-        Text(label, maxLines = 1, softWrap = false)
-    }
+        maxLines = 1,
+        softWrap = false
+    )
 }

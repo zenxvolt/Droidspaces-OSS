@@ -1,20 +1,30 @@
 package com.droidspaces.app.ui.screen
 
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cable
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -23,11 +33,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -48,6 +64,7 @@ import com.droidspaces.app.ui.component.NavRow
 import com.droidspaces.app.ui.component.SettingsGroup
 import com.droidspaces.app.ui.component.UsageMeter
 import com.droidspaces.app.ui.component.groupRow
+import com.droidspaces.app.ui.component.screenGutter
 import com.droidspaces.app.ui.util.AnimatedListEntry
 import com.droidspaces.app.ui.util.rememberAnimatedEntries
 import com.droidspaces.app.ui.util.showError
@@ -73,6 +90,7 @@ import kotlinx.coroutines.launch
  * answer differs. What nobody has read since the container started waits, see LiveText, and
  * "Unknown" is for what the backend could not say.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContainerDetailsScreen(
     container: ContainerInfo,
@@ -153,8 +171,10 @@ fun ContainerDetailsScreen(
         }
     }
 
+    val bar = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
-        topBar = { DsTopBar(container.name, onBack = onNavigateBack) },
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
+        topBar = { DsTopBar(container.name, onBack = onNavigateBack, scroll = bar) },
         snackbarHost = { DsSnackbarHost(snackbarHostState) }
     ) { padding ->
         val live = ContainerOSInfoManager.live[container.name]
@@ -170,9 +190,11 @@ fun ContainerDetailsScreen(
                 GroupRow(
                     title = distro ?: "Linux",
                     modifier = Modifier.groupRow().semantics(mergeDescendants = true) {},
-                    leading = { DistroIcon(IconUtils.getDistroIcon(distro), DistroIconState.Running) },
+                    titleStyle = MaterialTheme.typography.titleMedium,
+                    leading = { DistroIcon(IconUtils.getDistroIcon(distro), DistroIconState.Running, brand = IconUtils.getDistroColor(distro)) },
                     // One reading fills most of the page, so its loading indicator stands here and nowhere else
                     supporting = live?.runningFor(context) ?: stringResource(if (asked) R.string.running else R.string.checking),
+                    supportingColor = if (read || asked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     live = read || asked,
                     old = old
                 )
@@ -191,24 +213,19 @@ fun ContainerDetailsScreen(
                         )
                     }
                 }
-                NavRow(
-                    title = stringResource(R.string.console),
-                    icon = Icons.Outlined.Cable,
-                    tinted = false,
-                    summary = stringResource(R.string.console_summary),
-                    onClick = onNavigateToConsole
+            }
+            val sessions by remember {
+                derivedStateOf { TerminalSessionService.globalSessionList.values.count { it.containerName == container.name } }
+            }
+            Row(
+                Modifier.padding(horizontal = screenGutter()).padding(bottom = 12.dp).height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                WayIn(
+                    Icons.Outlined.Terminal, stringResource(R.string.terminal), Modifier.weight(1f), onNavigateToTerminal,
+                    if (sessions > 0) pluralStringResource(R.plurals.notification_sessions_running, sessions, sessions) else null
                 )
-                val sessions by remember {
-                    derivedStateOf { TerminalSessionService.globalSessionList.values.count { it.containerName == container.name } }
-                }
-                NavRow(
-                    title = stringResource(R.string.terminal),
-                    icon = Icons.Outlined.Terminal,
-                    tinted = false,
-                    summary = if (sessions == 0) stringResource(R.string.terminal_summary)
-                    else pluralStringResource(R.plurals.notification_sessions_running, sessions, sessions),
-                    onClick = onNavigateToTerminal
-                )
+                WayIn(Icons.Outlined.DesktopWindows, stringResource(R.string.console), Modifier.weight(1f), onNavigateToConsole)
             }
 
             if (!unreadable || container.useSparseImage) {
@@ -219,7 +236,8 @@ fun ContainerDetailsScreen(
                             UsageMeter(stringResource(R.string.cpu_label), live?.cpuLabel() ?: missing, percent(live?.cpuUsage), live = read, old = old)
                             UsageMeter(
                                 stringResource(R.string.property_memory), live?.ramLabel(context) ?: missing,
-                                percent(live?.ramPercent), Modifier.padding(top = 8.dp), live = read, old = old
+                                percent(live?.ramPercent), Modifier.padding(top = 8.dp), live = read, old = old,
+                                color = MaterialTheme.colorScheme.tertiary
                             )
                         }
                         if (container.useSparseImage) {
@@ -229,7 +247,8 @@ fun ContainerDetailsScreen(
                                     ?: stringResource(if (diskAsked) R.string.unknown else R.string.checking),
                                 diskUsage?.let { it.usedBytes.toFloat() / it.totalBytes } ?: 0f,
                                 if (unreadable) Modifier else Modifier.padding(top = 8.dp),
-                                live = diskUsage != null || diskAsked
+                                live = diskUsage != null || diskAsked,
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
@@ -288,10 +307,32 @@ fun ContainerDetailsScreen(
                         onClick = { onNavigateToServices(initSystem) }
                     )
                 } else if (known == null && !insideAsked) {
-                    FactRow(Icons.Outlined.Settings, stringResource(R.string.init_system), stringResource(R.string.checking), live = false)
+                    FactRow(null, stringResource(R.string.init_system), stringResource(R.string.checking), live = false)
                 }
             }
         }
+    }
+}
+
+/** One of the two ways into a container, as a tile. [state] is a second line, for what is open there. */
+@Composable
+private fun WayIn(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit, state: String? = null) {
+    Column(
+        modifier
+            .fillMaxHeight()
+            .clip(MaterialTheme.shapes.largeIncreased)
+            .groupRow()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 88.dp)
+            .padding(8.dp, 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        if (state != null) Text(
+            state, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+        )
     }
 }
 

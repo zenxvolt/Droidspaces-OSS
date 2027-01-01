@@ -13,8 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -31,34 +33,34 @@ import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeveloperBoard
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LowPriority
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -68,12 +70,14 @@ import com.droidspaces.app.R
 import com.droidspaces.app.ui.component.AccentColorPicker
 import com.droidspaces.app.ui.component.BlockMeaning
 import com.droidspaces.app.ui.component.BugReportDialog
+import com.droidspaces.app.ui.component.ConnectedButtons
 import com.droidspaces.app.ui.component.DialogCloseButton
 import com.droidspaces.app.ui.component.DialogFooterRow
 import com.droidspaces.app.ui.component.DialogListHeight
 import com.droidspaces.app.ui.component.DsDialog
 import com.droidspaces.app.ui.component.DsSnackbarHost
 import com.droidspaces.app.ui.component.DsTopBar
+import com.droidspaces.app.ui.component.GroupField
 import com.droidspaces.app.ui.component.GroupGap
 import com.droidspaces.app.ui.component.GroupHeader
 import com.droidspaces.app.ui.component.GroupRow
@@ -105,6 +109,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     appStateViewModel: AppStateViewModel,
@@ -165,8 +170,10 @@ fun SettingsScreen(
         }
     }
 
+    val bar = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
-        topBar = { DsTopBar(context.getString(R.string.settings), onBack = onBack) },
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
+        topBar = { DsTopBar(context.getString(R.string.settings), onBack = onBack, scroll = bar) },
         snackbarHost = { DsSnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Column(
@@ -271,18 +278,18 @@ fun SettingsScreen(
                     value = currentLanguageDisplay,
                     onClick = { showLanguageDialog = true },
                 )
-                SwitchItem(
-                    icon = Icons.Outlined.BrightnessAuto,
-                    title = context.getString(R.string.follow_system_theme),
-                    checked = followSystemTheme,
-                    onCheckedChange = { prefsManager.followSystemTheme = it }
-                )
-                if (!followSystemTheme) {
-                    SwitchItem(
-                        icon = Icons.Outlined.DarkMode,
-                        title = context.getString(R.string.dark_theme),
-                        checked = darkTheme,
-                        onCheckedChange = { prefsManager.darkTheme = it }
+                GroupField {
+                    Text(context.getString(R.string.theme), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(12.dp))
+                    ConnectedButtons(
+                        options = listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark),
+                        selected = if (followSystemTheme) R.string.theme_system else if (darkTheme) R.string.theme_dark else R.string.theme_light,
+                        label = { context.getString(it) },
+                        onSelect = {
+                            // The choice first: with the system's theme off for a moment, the old one would show
+                            if (it != R.string.theme_system) prefsManager.darkTheme = it == R.string.theme_dark
+                            prefsManager.followSystemTheme = it == R.string.theme_system
+                        }
                     )
                 }
                 if (followSystemTheme || darkTheme) {
@@ -294,23 +301,16 @@ fun SettingsScreen(
                         onCheckedChange = { prefsManager.amoledMode = it }
                     )
                 }
-                // Android 12 is the first with colours from the wallpaper
-                val hasSystemColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                if (hasSystemColors) {
-                    SwitchItem(
-                        icon = Icons.Outlined.Palette,
-                        title = context.getString(R.string.system_colors),
-                        summary = context.getString(R.string.system_colors_summary),
-                        checked = useDynamicColor,
-                        onCheckedChange = { prefsManager.useDynamicColor = it }
-                    )
-                }
-                if (!hasSystemColors || !useDynamicColor) {
-                    AccentColorPicker(
-                        selectedPalette = themeState.themePalette,
-                        onPaletteSelected = { prefsManager.themePalette = it.name }
-                    )
-                }
+                AccentColorPicker(
+                    // Android 12 is the first with colours from the wallpaper
+                    hasSystemColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                    // Null for the wallpaper's
+                    selected = themeState.themePalette.takeIf { !useDynamicColor },
+                    onSelect = { palette ->
+                        if (palette != null) prefsManager.themePalette = palette.name
+                        prefsManager.useDynamicColor = palette == null
+                    }
+                )
                 SwitchItem(
                     icon = Icons.Outlined.FontDownload,
                     title = context.getString(R.string.system_font),

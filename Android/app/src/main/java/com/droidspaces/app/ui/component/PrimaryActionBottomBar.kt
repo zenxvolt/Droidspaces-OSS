@@ -67,7 +67,8 @@ fun PrimaryActionBottomBar(
         Button(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            shape = MaterialTheme.shapes.large,
             colors = ButtonDefaults.buttonColors(container, onContainer, container, onContainer),
             content = content
         )

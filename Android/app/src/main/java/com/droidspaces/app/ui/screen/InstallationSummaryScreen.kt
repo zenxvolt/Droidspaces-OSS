@@ -3,6 +3,7 @@ package com.droidspaces.app.ui.screen
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -182,7 +183,7 @@ fun InstallationSummaryScreen(
 /** An option that is on. The group's own label says so, so the row needs no second line. */
 @Composable
 private fun OptionRow(icon: ImageVector, label: String) =
-    GroupRow(title = label, modifier = Modifier.groupRow(), leading = { RowIcon(icon) })
+    GroupRow(title = label, modifier = Modifier.groupRow(), leading = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
 
 /** A setting with its choice: the other way round from a settings row, because here the choice is what you read. */
 @Composable

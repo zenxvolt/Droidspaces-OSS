@@ -3,9 +3,9 @@ package com.droidspaces.app.ui.component
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -53,20 +53,24 @@ fun RunningContainerCard(
         derivedStateOf { TerminalSessionService.globalSessionList.values.count { it.containerName == name } }
     }
 
-    SettingsGroup(modifier) {
+    val distro = live?.prettyName ?: known?.prettyName ?: known?.name ?: name
+    // One row, so the card has no hairlines
+    SettingsGroup(modifier) { Column(Modifier.groupRow()) {
         GroupRow(
             title = name,
-            modifier = Modifier.groupRow().clickable(role = Role.Button) { onOpen(name) },
-            leading = { DistroIcon(IconUtils.getDistroIcon(live?.prettyName ?: known?.prettyName ?: known?.name ?: name), DistroIconState.Running) },
+            modifier = Modifier.clickable(role = Role.Button) { onOpen(name) },
+            titleStyle = MaterialTheme.typography.titleMedium,
+            leading = { DistroIcon(IconUtils.getDistroIcon(distro), DistroIconState.Running, brand = IconUtils.getDistroColor(distro)) },
             // One reading fills the whole card, so its loading indicator stands here and nowhere else
             supporting = live?.runningFor(context) ?: stringResource(if (waiting) R.string.checking else R.string.running),
+            supportingColor = if (waiting) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             live = !waiting,
             old = old
         ) {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(
-            Modifier.groupRow().fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = rowInset(), vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = rowInset()),
             contentAlignment = Alignment.CenterStart
         ) {
             FactLine(
@@ -83,23 +87,24 @@ fun RunningContainerCard(
         // Only once the broker's socket is there, so a tap always has somewhere to go
         rememberAnimatedEntries(listOfNotNull(live?.anlandSocket)) { it }.forEach { entry ->
             AnimatedListEntry(entry) {
-                NavRow(
-                    title = stringResource(R.string.anland_desktop),
+                DsTonalButton(
+                    stringResource(R.string.anland_desktop),
                     onClick = { onAnland(name, entry.item) },
+                    modifier = Modifier.fillMaxWidth().padding(start = rowInset(), end = rowInset(), bottom = 8.dp),
                     icon = Icons.Outlined.DesktopWindows,
-                    tinted = false,
-                    external = true
+                    neutral = true
                 )
             }
         }
-        NavRow(
-            title = stringResource(R.string.terminal),
+        DsTonalButton(
+            if (sessions > 0) "${stringResource(R.string.terminal)} · ${pluralStringResource(R.plurals.notification_sessions_running, sessions, sessions)}"
+            else stringResource(R.string.terminal),
             onClick = { onTerminal(name) },
+            modifier = Modifier.fillMaxWidth().padding(start = rowInset(), end = rowInset(), bottom = 14.dp),
             icon = Icons.Outlined.Terminal,
-            tinted = false,
-            value = if (sessions > 0) pluralStringResource(R.plurals.notification_sessions_running, sessions, sessions) else null
+            neutral = true
         )
-    }
+    } }
 }
 
 @Composable
@@ -112,15 +117,15 @@ private fun Usage(live: ContainerOSInfoManager.OSInfo?, waiting: Boolean) {
     val cpuPart = ((live?.cpuUsage ?: 0.0) / 100).toFloat()
     val memoryPart = ((live?.ramPercent ?: 0.0) / 100).toFloat()
 
-    GroupBlock {
+    Column(Modifier.fillMaxWidth().padding(rowInset(), 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (isCompactWidth()) {
             UsageMeter(stringResource(R.string.cpu_label), cpuText, cpuPart, live = !waiting, old = old)
-            UsageMeter(stringResource(R.string.property_memory), memoryText, memoryPart, live = !waiting, old = old)
+            UsageMeter(stringResource(R.string.property_memory), memoryText, memoryPart, live = !waiting, old = old, color = MaterialTheme.colorScheme.tertiary)
         } else {
             // From the bottom, so the bars stay on one line when a value takes two
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
                 UsageMeter(stringResource(R.string.cpu_label), cpuText, cpuPart, Modifier.weight(1f), stacked = true, live = !waiting, old = old)
-                UsageMeter(stringResource(R.string.property_memory), memoryText, memoryPart, Modifier.weight(1f), stacked = true, live = !waiting, old = old)
+                UsageMeter(stringResource(R.string.property_memory), memoryText, memoryPart, Modifier.weight(1f), stacked = true, live = !waiting, old = old, color = MaterialTheme.colorScheme.tertiary)
             }
         }
     }

@@ -135,8 +135,7 @@ fun DroidspacesStatusCard(status: DroidspacesStatus, refreshTrigger: Int, onClic
     }
     val colors = MaterialTheme.colorScheme
     val (container, content) = when (status) {
-        DroidspacesStatus.Ready, DroidspacesStatus.Updated -> colors.primaryContainer to colors.onPrimaryContainer
-        DroidspacesStatus.Checking -> colors.surfaceContainer to colors.onSurface
+        DroidspacesStatus.Ready, DroidspacesStatus.Updated, DroidspacesStatus.Checking -> colors.surfaceContainer to colors.onSurface
         DroidspacesStatus.Updating -> colors.tertiaryContainer to colors.onTertiaryContainer
         DroidspacesStatus.RestartRecommended -> colors.warningContainer to colors.onWarningContainer
         else -> colors.errorContainer to colors.onErrorContainer
@@ -145,6 +144,7 @@ fun DroidspacesStatusCard(status: DroidspacesStatus, refreshTrigger: Int, onClic
         container = container,
         content = content,
         icon = icon,
+        iconColor = if (status == DroidspacesStatus.Ready || status == DroidspacesStatus.Updated) colors.primary else content,
         title = title,
         line = line,
         onClick = if (status.needsTap || status == DroidspacesStatus.Ready) onClick else null,
@@ -166,6 +166,7 @@ fun AppUpdateCard(update: AppUpdateInfo, onClick: () -> Unit) {
         container = MaterialTheme.colorScheme.surfaceContainer,
         content = MaterialTheme.colorScheme.onSurface,
         icon = Icons.Filled.SystemUpdate,
+        iconColor = MaterialTheme.colorScheme.primary,
         title = context.getString(R.string.app_update_available),
         line = context.getString(R.string.app_update_available_hint, update.version.removePrefix("v")),
         onClick = onClick
@@ -177,6 +178,7 @@ private fun StateCard(
     container: Color,
     content: Color,
     icon: ImageVector?,
+    iconColor: Color,
     title: String,
     line: String,
     onClick: (() -> Unit)?,
@@ -187,18 +189,18 @@ private fun StateCard(
     // Read while drawing only, so a change of colour never recomposes the card
     val fill = animateColorAsState(container, motion.slowEffectsSpec(), label = "state_card_fill")
     AnimatedContent(
-        targetState = CardFace(icon, title, line, content, chevron),
+        targetState = CardFace(icon, iconColor, title, line, content, chevron),
         modifier = modifier
             .padding(horizontal = screenGutter())
             .padding(bottom = 12.dp)
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraLarge)
+            .clip(MaterialTheme.shapes.largeIncreased)
             .drawBehind { drawRect(fill.value) }
             .then(
                 if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
                 else Modifier.semantics(mergeDescendants = true) {}
             )
-            .padding(20.dp),
+            .padding(rowInset(), 16.dp),
         // Out fast and in slowly, so two titles are never readable on top of each other
         transitionSpec = {
             fadeIn(motion.slowEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) using
@@ -213,13 +215,13 @@ private fun StateCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                if (face.icon != null) Icon(face.icon, contentDescription = null, tint = face.content, modifier = Modifier.fillMaxSize())
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                if (face.icon != null) Icon(face.icon, contentDescription = null, tint = face.iconColor, modifier = Modifier.fillMaxSize())
                 // As large as the circle of the tick that follows it
-                else CircularProgressIndicator(Modifier.size(30.dp), face.content, strokeWidth = 3.dp, trackColor = Color.Transparent)
+                else CircularProgressIndicator(Modifier.size(36.dp), face.content, strokeWidth = 3.dp, trackColor = Color.Transparent)
             }
             Column(Modifier.weight(1f)) {
-                Text(face.title, style = MaterialTheme.typography.titleLarge, color = face.content)
+                Text(face.title, style = MaterialTheme.typography.titleMedium, color = face.content)
                 Text(face.line, style = MaterialTheme.typography.bodyMedium, color = face.content)
             }
             if (face.chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = face.content)
@@ -228,4 +230,4 @@ private fun StateCard(
 }
 
 /** What stands on a state card, so that the old state can fade out as it was. */
-private data class CardFace(val icon: ImageVector?, val title: String, val line: String, val content: Color, val chevron: Boolean)
+private data class CardFace(val icon: ImageVector?, val iconColor: Color, val title: String, val line: String, val content: Color, val chevron: Boolean)
